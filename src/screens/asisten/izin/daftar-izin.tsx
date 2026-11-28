@@ -1,5 +1,6 @@
 /**
- * Daftar izin untuk asisten (task 4.6): realtime, filter status, alasan, dan hasil AI.
+ * Daftar izin untuk asisten (task 4.6): realtime, filter status, dan alasan.
+ * AI tidak dipakai di layar ini; analisis sentimen hanya tersedia di fitur kesan pesan.
  * Tampilan mengikuti halaman admin: HeroCard dengan metrik, chip filter pil, dan kartu kaca.
  */
 

@@ -123,8 +123,12 @@ export async function sudahAdaIzin(userId: string, sessionId: string): Promise<b
   return !hasil.empty;
 }
 
-function tunggu<T>(ms: number, nilai: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(nilai), ms));
+function denganBatasWaktu<T>(janji: Promise<T>, ms: number, nilaiBatas: T): Promise<T> {
+  let penanda: ReturnType<typeof setTimeout> | undefined;
+  const habisWaktu = new Promise<T>((resolve) => {
+    penanda = setTimeout(() => resolve(nilaiBatas), ms);
+  });
+  return Promise.race([janji, habisWaktu]).finally(() => clearTimeout(penanda));
 }
 
 function kodeGalat(error: unknown): string {
@@ -138,7 +142,7 @@ function kodeGalat(error: unknown): string {
 async function cekGandaDiServer(userId: string, sessionId: string): Promise<boolean | null> {
   const permintaan = sudahAdaIzin(userId, sessionId);
   try {
-    return await Promise.race([permintaan, tunggu(BATAS_SERVER_MS, null)]);
+    return await denganBatasWaktu(permintaan, BATAS_SERVER_MS, null);
   } catch (error) {
     if (kodeGalat(error) === 'unavailable') return null;
     throw error;
@@ -194,7 +198,7 @@ export async function ajukanIzin(input: AjukanIzinInput): Promise<HasilAjukan> {
   const kirim = batch.commit();
   const tertunda =
     gandaDiServer === null ||
-    (await Promise.race([kirim.then(() => false), tunggu(BATAS_SERVER_MS, true)]));
+    (await denganBatasWaktu(kirim.then(() => false), BATAS_SERVER_MS, true));
   if (tertunda) {
     kirim.catch((error) => console.warn('[izin] izin tertunda gagal terkirim', error));
   }

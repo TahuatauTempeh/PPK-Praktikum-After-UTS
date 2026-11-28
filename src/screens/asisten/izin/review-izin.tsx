@@ -1,5 +1,6 @@
 /**
- * Tinjau izin (task 4.7): alasan, hasil AI, catatan, lalu terima atau tolak.
+ * Tinjau izin (task 4.7): alasan dan catatan, lalu terima atau tolak.
+ * AI tidak dipakai di layar ini; analisis sentimen hanya tersedia di fitur kesan pesan.
  * Keputusan disimpan bersama reviewedBy, reviewedAt, dan audit log lewat permission-service.
  * Header dan footer mengikuti halaman Kelola sesi.
  */
