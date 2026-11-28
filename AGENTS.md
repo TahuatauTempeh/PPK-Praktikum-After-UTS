@@ -382,6 +382,10 @@ trained on course-evaluation comments, not practicum reasons, so treat its outpu
 as a weak signal. The training files mentioned in `ai/README.md` are not present
 in this repository.
 
+> **Migration note (Sprint 3 → Sprint 4):** The alias `analisisAlasan` has been
+> removed from `ai-service.ts`. Any branch still importing `analisisAlasan`
+> must rename it to `analisisSentimen` before merging into `main`.
+
 ## EAS builds
 
 Profiles live in `eas.json`: `development` (development client, internal),
