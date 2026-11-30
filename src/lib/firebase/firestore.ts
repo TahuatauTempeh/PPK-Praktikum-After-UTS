@@ -23,4 +23,8 @@ export const COLLECTIONS = {
   auditLogs: 'auditLogs',
   laboratories: 'laboratories',
   notificationLogs: 'notificationLogs',
+  courses: 'courses',
+  labMemberships: 'labMemberships',
+  fines: 'fines',
+  paymentTransactions: 'paymentTransactions',
 } as const;

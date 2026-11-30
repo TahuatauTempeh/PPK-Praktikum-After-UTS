@@ -3,6 +3,7 @@ import React from 'react';
 
 import { LoadingState } from '@/components/LoadingState';
 import { useAuth } from '@/context/auth-context';
+import { homeHrefFor } from '@/lib/roles';
 
 export default function IndexScreen() {
   const { status, profile } = useAuth();
@@ -15,7 +16,5 @@ export default function IndexScreen() {
     return <Redirect href="/login" />;
   }
 
-  return (
-    <Redirect href={profile.role === 'asisten' ? '/asisten' : '/(praktikan)'} />
-  );
+  return <Redirect href={homeHrefFor(profile)} />;
 }
