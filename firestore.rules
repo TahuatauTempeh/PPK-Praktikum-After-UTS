@@ -12,12 +12,21 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    // Sprint 4: peran staf = asprak, aslab, atau admin. Nilai 'asisten' adalah peran lama
+    // (sebelum pemisahan Aslab/Asprak) dan tetap diterima sampai semua akun dimigrasi.
     function isAsisten() {
-      return isAuthenticated() && getUserData().role == 'asisten';
+      return isAuthenticated()
+        && getUserData().role in ['asisten', 'asprak', 'aslab', 'admin'];
     }
 
     function isAdmin() {
       return isAuthenticated() && getUserData().isAdmin == true;
+    }
+
+    // Boleh mengelola mata kuliah dan laboratorium (BR-01). Asprak ditolak.
+    function isAslab() {
+      return isAuthenticated()
+        && (getUserData().role in ['aslab', 'admin'] || getUserData().isAdmin == true);
     }
 
     function isOwner(uid) {
@@ -46,7 +55,16 @@ service cloud.firestore {
         && data.radiusMeters is number && data.radiusMeters >= 10 && data.radiusMeters <= 500
         && data.description is string && data.description.size() <= 200
         && data.isActive is bool
-        && data.updatedBy is string && data.updatedBy.size() > 0;
+        && data.updatedBy is string && data.updatedBy.size() > 0
+        // Field Sprint 4 opsional agar lab lama tetap sah; bila ada, harus berformat benar.
+        && data.get('courseId', '') is string
+        && data.get('aslabIds', []) is list
+        && data.get('gracePeriodMinutes', 15) is int
+        && data.get('gracePeriodMinutes', 15) >= 0
+        && data.get('gracePeriodMinutes', 15) <= 120
+        && data.get('lateFineAmount', 10000) is int
+        && data.get('lateFineAmount', 10000) >= 1000
+        && data.get('lateFineAmount', 10000) <= 500000;
     }
 
     // ─── 1. Users Collection ────────────────────────────────────────────────
@@ -64,7 +82,7 @@ service cloud.firestore {
           && request.auth.uid != uid
           && resource.data.isAdmin == false
           && request.resource.data.isAdmin == resource.data.isAdmin
-          && request.resource.data.role in ['praktikan', 'asisten']
+          && request.resource.data.role in ['praktikan', 'asisten', 'asprak']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'roleUpdatedBy', 'roleUpdatedAt', 'updatedAt']))
       );
       allow delete: if false;
@@ -108,21 +126,30 @@ service cloud.firestore {
     }
 
     // ─── 4a. Laboratories Collection (Dev 1) ────────────────────────────────
-    // Dibaca semua pengguna login agar peta dan pemilih sesi bekerja. Hanya
-    // asisten yang boleh menulis; lab tidak dihapus permanen (soft delete).
+    // Dibaca semua pengguna login agar peta dan pemilih sesi bekerja. Sprint 4: hanya
+    // Aslab/Admin yang boleh menulis (Asprak ditolak); lab tidak dihapus permanen.
 
     match /laboratories/{labId} {
       allow read: if isAuthenticated();
-      allow create: if isAsisten()
+      allow create: if isAslab()
         && isValidLaboratory(request.resource.data)
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
-      allow update: if isAsisten()
+      allow update: if isAslab()
         && isValidLaboratory(request.resource.data)
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ─── 4b. Courses Collection (Sprint 4, Dev 1) ───────────────────────────
+    // Dibaca semua pengguna login; hanya Aslab/Admin yang menulis. Tanpa hapus permanen.
+
+    match /courses/{courseId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAslab();
       allow delete: if false;
     }
 

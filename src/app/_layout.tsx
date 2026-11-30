@@ -1,9 +1,9 @@
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  useFonts,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    useFonts,
 } from '@expo-google-fonts/inter';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -24,119 +24,119 @@ import { canManageLabs, homeHrefFor, isStaffRole } from '@/lib/roles';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
+    const [loaded, error] = useFonts({
+        Inter_400Regular,
+        Inter_500Medium,
+        Inter_600SemiBold,
+        Inter_700Bold,
+    });
 
-  if (!loaded && !error) return null;
+    if (!loaded && !error) return null;
 
-  return (
-      <ThemePreferenceProvider>
-        <ThemedRoot />
-      </ThemePreferenceProvider>
-  );
+    return (
+        <ThemePreferenceProvider>
+            <ThemedRoot />
+        </ThemePreferenceProvider>
+    );
 }
 
 function ThemedRoot() {
-  const colorScheme = useColorScheme();
+    const colorScheme = useColorScheme();
 
-  return (
-      <AuthProvider>
-        <NotificationProvider>
-          <SessionProvider>
-            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-              <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-              <RootNavigator />
-              <ToastContainer />
-            </ThemeProvider>
-          </SessionProvider>
-        </NotificationProvider>
-      </AuthProvider>
-  );
+    return (
+        <AuthProvider>
+            <NotificationProvider>
+                <SessionProvider>
+                    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+                        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+                        <RootNavigator />
+                        <ToastContainer />
+                    </ThemeProvider>
+                </SessionProvider>
+            </NotificationProvider>
+        </AuthProvider>
+    );
 }
 
 function RootNavigator() {
-  const { status, profile, profileError, signOut, refreshProfile } = useAuth();
+    const { status, profile, profileError, signOut, refreshProfile } = useAuth();
 
-  useEffect(() => {
-    if (status !== 'loading') {
-      void SplashScreen.hideAsync();
+    useEffect(() => {
+        if (status !== 'loading') {
+            void SplashScreen.hideAsync();
+        }
+    }, [status]);
+
+    if (missingFirebaseEnvKeys.length > 0) {
+        return (
+            <ErrorState
+                title="Konfigurasi Firebase belum lengkap"
+                message={`Isi variabel berikut di .env: ${missingFirebaseEnvKeys.join(', ')}`}
+            />
+        );
     }
-  }, [status]);
 
-  if (missingFirebaseEnvKeys.length > 0) {
+    if (status === 'loading') {
+        return <LoadingState message="Memuat sesi..." />;
+    }
+
+    if (status === 'error') {
+        return (
+            <ErrorState
+                title="Gagal memuat profil"
+                message={profileError?.message ?? 'Terjadi kesalahan.'}
+                onRetry={refreshProfile}
+                secondaryLabel="Keluar"
+                onSecondary={signOut}
+            />
+        );
+    }
+
+    if (status === 'profile-missing') {
+        return (
+            <ErrorState
+                title="Profil tidak ditemukan"
+                message="Akun ini belum memiliki profil. Hubungi admin."
+                secondaryLabel="Keluar"
+                onSecondary={signOut}
+            />
+        );
+    }
+
     return (
-        <ErrorState
-            title="Konfigurasi Firebase belum lengkap"
-            message={`Isi variabel berikut di .env: ${missingFirebaseEnvKeys.join(', ')}`}
-        />
+        <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Protected guard={!profile} redirectTo={homeHrefFor(profile)}>
+                <Stack.Screen name="(auth)" options={{ animation: 'slide_from_right' }} />
+            </Stack.Protected>
+
+            <Stack.Protected guard={profile?.role === 'praktikan'} redirectTo={homeHrefFor(profile)}>
+                <Stack.Screen name="(praktikan)" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="praktikan/sesi/[id]" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="praktikan/presensi/[id]" options={{ animation: 'slide_from_right' }} />
+            </Stack.Protected>
+
+            <Stack.Protected
+                guard={isStaffRole(profile?.role)}
+                redirectTo={profile?.role === 'praktikan' ? '/(praktikan)' : '/login'}
+            >
+                <Stack.Screen name="asisten/(tabs)" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="asisten/sesi/[id]" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="asisten/kelas/index" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="asisten/peserta/index" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="asisten/atur-sesi/index" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="asisten/peta" options={{ animation: 'slide_from_right' }} />
+            </Stack.Protected>
+
+            <Stack.Protected guard={canManageLabs(profile)} redirectTo={homeHrefFor(profile)}>
+                <Stack.Screen name="(aslab)" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="aslab/lab" options={{ animation: 'slide_from_right' }} />
+            </Stack.Protected>
+
+            <Stack.Protected guard={profile?.role === 'asprak'} redirectTo={homeHrefFor(profile)}>
+                <Stack.Screen name="(asprak)" options={{ animation: 'slide_from_right' }} />
+            </Stack.Protected>
+
+            <Stack.Screen name="index" />
+        </Stack>
     );
-  }
-
-  if (status === 'loading') {
-    return <LoadingState message="Memuat sesi..." />;
-  }
-
-  if (status === 'error') {
-    return (
-        <ErrorState
-            title="Gagal memuat profil"
-            message={profileError?.message ?? 'Terjadi kesalahan.'}
-            onRetry={refreshProfile}
-            secondaryLabel="Keluar"
-            onSecondary={signOut}
-        />
-    );
-  }
-
-  if (status === 'profile-missing') {
-    return (
-        <ErrorState
-            title="Profil tidak ditemukan"
-            message="Akun ini belum memiliki profil. Hubungi admin."
-            secondaryLabel="Keluar"
-            onSecondary={signOut}
-        />
-    );
-  }
-
-  return (
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={!profile} redirectTo={homeHrefFor(profile)}>
-          <Stack.Screen name="(auth)" options={{ animation: 'slide_from_right' }} />
-        </Stack.Protected>
-
-        <Stack.Protected guard={profile?.role === 'praktikan'} redirectTo={homeHrefFor(profile)}>
-          <Stack.Screen name="(praktikan)" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="praktikan/sesi/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="praktikan/presensi/[id]" options={{ animation: 'slide_from_right' }} />
-        </Stack.Protected>
-
-        <Stack.Protected
-            guard={isStaffRole(profile?.role)}
-            redirectTo={profile?.role === 'praktikan' ? '/(praktikan)' : '/login'}
-        >
-          <Stack.Screen name="asisten/(tabs)" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="asisten/sesi/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="asisten/kelas/index" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="asisten/peserta/index" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="asisten/atur-sesi/index" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="asisten/lab" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="asisten/peta" options={{ animation: 'slide_from_right' }} />
-        </Stack.Protected>
-
-        <Stack.Protected guard={canManageLabs(profile)} redirectTo={homeHrefFor(profile)}>
-          <Stack.Screen name="(aslab)" options={{ animation: 'slide_from_right' }} />
-        </Stack.Protected>
-
-        <Stack.Protected guard={profile?.role === 'asprak'} redirectTo={homeHrefFor(profile)}>
-          <Stack.Screen name="(asprak)" options={{ animation: 'slide_from_right' }} />
-        </Stack.Protected>
-
-        <Stack.Screen name="index" />
-      </Stack>
-  );
 }

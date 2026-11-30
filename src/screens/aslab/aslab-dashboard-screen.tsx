@@ -1,5 +1,5 @@
-import { Redirect } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Redirect, router, type Href } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/context/auth-context';
@@ -20,6 +20,13 @@ export default function AslabDashboardScreen() {
                 <Text style={{ color: theme.colors.textSecondary }}>
                     Halo, {profile?.name}. Menu lab, bulk insert, dan transfer menyusul.
                 </Text>
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push('/(aslab)/lab' as Href)}
+                    style={[styles.button, { backgroundColor: theme.colors.primaryFill }]}
+                >
+                    <Text style={{ color: theme.colors.onPrimary, fontWeight: '600' }}>Kelola Laboratorium</Text>
+                </Pressable>
             </View>
         </SafeAreaView>
     );
@@ -29,4 +36,5 @@ const styles = StyleSheet.create({
     root: { flex: 1 },
     body: { padding: tokens.spacing.page, gap: 8 },
     title: { fontSize: 22, fontWeight: '700' },
+    button: { marginTop: 12, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });

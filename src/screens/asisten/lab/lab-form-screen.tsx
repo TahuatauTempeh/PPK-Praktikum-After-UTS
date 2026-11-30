@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
+import { useAuth } from '@/context/auth-context';
 import {
     getFreshPosition,
     requestForegroundPermission,
 } from '@/lib/device-location';
+import { filterCoursesForAslab, listenCourses } from '@/lib/course-service';
 import { MAX_RADIUS_METERS, MIN_RADIUS_METERS } from '@/lib/geo';
 import {
     createLaboratory,
@@ -16,10 +18,20 @@ import {
     getLaboratoryFieldErrors,
     LABORATORY_LIMITS,
     parseCoordinate,
+    parseWholeNumber,
     type LaboratoryField,
     type LaboratoryFieldErrors,
 } from '@/lib/laboratory-validation';
 import { tokens, useTheme, useThemedStyles, type Theme } from '@/theme';
+import {
+    DEFAULT_GRACE_PERIOD_MINUTES,
+    DEFAULT_LATE_FINE_AMOUNT,
+    MAX_GRACE_PERIOD_MINUTES,
+    MAX_LATE_FINE_AMOUNT,
+    MIN_GRACE_PERIOD_MINUTES,
+    MIN_LATE_FINE_AMOUNT,
+    type Course,
+} from '@/types';
 
 import { AssistantScreen } from '../components/assistant-screen';
 import { AssistantText } from '../components/assistant-text';
@@ -42,6 +54,9 @@ type FormState = {
     longitude: string;
     radiusMeters: string;
     description: string;
+    courseId: string;
+    gracePeriodMinutes: string;
+    lateFineAmount: string;
     isActive: boolean;
 };
 
@@ -54,6 +69,8 @@ const FIELD_TEST_IDS: Partial<Record<LaboratoryField, string>> = {
     latitude: 'lab-latitude',
     longitude: 'lab-longitude',
     radiusMeters: 'lab-radius',
+    gracePeriodMinutes: 'lab-grace',
+    lateFineAmount: 'lab-denda',
 };
 
 const EMPTY_FORM: FormState = {
@@ -66,6 +83,9 @@ const EMPTY_FORM: FormState = {
     longitude: '',
     radiusMeters: '100',
     description: '',
+    courseId: '',
+    gracePeriodMinutes: String(DEFAULT_GRACE_PERIOD_MINUTES),
+    lateFineAmount: String(DEFAULT_LATE_FINE_AMOUNT),
     isActive: true,
 };
 
@@ -74,6 +94,9 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
     const theme = useTheme();
     const styles = useThemedStyles(gaya);
     const isEditing = Boolean(labId);
+    const { profile } = useAuth();
+    const [courses, setCourses] = useState<Course[]>([]);
+    const [coursesLoaded, setCoursesLoaded] = useState(false);
 
     const [form, setForm] = useState<FormState>(EMPTY_FORM);
     const [errors, setErrors] = useState<LaboratoryFieldErrors>({});
@@ -82,6 +105,20 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
     const [saving, setSaving] = useState(false);
     const [locating, setLocating] = useState(false);
     const [locationMessage, setLocationMessage] = useState<string | null>(null);
+
+    useEffect(
+        () =>
+            listenCourses(
+                items => {
+                    setCourses(items);
+                    setCoursesLoaded(true);
+                },
+                () => setCoursesLoaded(true)
+            ),
+        []
+    );
+
+    const selectableCourses = filterCoursesForAslab(courses, profile);
 
     useEffect(() => {
         if (!labId) return;
@@ -102,6 +139,9 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
                         longitude: String(lab.longitude),
                         radiusMeters: String(lab.radiusMeters),
                         description: lab.description,
+                        courseId: lab.courseId ?? '',
+                        gracePeriodMinutes: String(lab.gracePeriodMinutes ?? DEFAULT_GRACE_PERIOD_MINUTES),
+                        lateFineAmount: String(lab.lateFineAmount ?? DEFAULT_LATE_FINE_AMOUNT),
                         isActive: lab.isActive,
                     });
                 }
@@ -134,6 +174,9 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
             longitude: parseCoordinate(form.longitude),
             radiusMeters: parseCoordinate(form.radiusMeters),
             description: form.description,
+            courseId: form.courseId,
+            gracePeriodMinutes: parseWholeNumber(form.gracePeriodMinutes),
+            lateFineAmount: parseWholeNumber(form.lateFineAmount),
         };
     }
 
@@ -177,7 +220,7 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
     async function handleSave() {
         if (saving) return;
         const input = collectInput();
-        const fieldErrors = getLaboratoryFieldErrors(input);
+        const fieldErrors = getLaboratoryFieldErrors(input, { requireCourse: !isEditing });
         setErrors(fieldErrors);
         if (Object.keys(fieldErrors).length > 0) {
             setFormError('Periksa kembali isian yang ditandai.');
@@ -267,6 +310,50 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
                         </View>
                     )}
 
+                    <View style={styles.field}>
+                        <AssistantText variant="label" style={styles.fieldLabel}>
+                            Mata kuliah{!isEditing ? ' *' : ''}
+                        </AssistantText>
+                        {!coursesLoaded ? (
+                            <AssistantText variant="caption" tone="secondary">Memuat mata kuliah...</AssistantText>
+                        ) : selectableCourses.length === 0 ? (
+                            <AssistantText variant="caption" tone="secondary">
+                                Belum ada mata kuliah yang kamu ampu. Minta Admin menambahkan namamu pada mata kuliah.
+                            </AssistantText>
+                        ) : (
+                            <View style={styles.chips} accessibilityLabel="Pilih mata kuliah">
+                                {selectableCourses.map(course => {
+                                    const selected = form.courseId === course.id;
+                                    return (
+                                        <Pressable
+                                            key={course.id}
+                                            testID={`lab-mk-${course.id}`}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ selected }}
+                                            disabled={saving}
+                                            onPress={() => setField('courseId', course.id)}
+                                            style={({ pressed }) => [
+                                                styles.chip,
+                                                selected && styles.chipActive,
+                                                pressed && styles.pressed,
+                                            ]}>
+                                            <AssistantText
+                                                variant="label"
+                                                style={selected ? styles.white : undefined}>
+                                                {course.code} · {course.name}
+                                            </AssistantText>
+                                        </Pressable>
+                                    );
+                                })}
+                            </View>
+                        )}
+                        {errors.courseId ? (
+                            <AssistantText variant="caption" style={styles.errorText} accessibilityLiveRegion="polite">
+                                {errors.courseId}
+                            </AssistantText>
+                        ) : null}
+                    </View>
+
                     {renderField('name', 'Nama', {
                         required: true,
                         placeholder: 'Contoh: Lab A201',
@@ -341,6 +428,32 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
                         keyboardType: 'numbers-and-punctuation',
                         maxLength: 3,
                     })}
+                    <View style={styles.row}>
+                        <View style={styles.rowItem}>
+                            {renderField(
+                                'gracePeriodMinutes',
+                                `Toleransi telat (${MIN_GRACE_PERIOD_MINUTES}-${MAX_GRACE_PERIOD_MINUTES} menit)`,
+                                {
+                                    required: true,
+                                    placeholder: '15',
+                                    keyboardType: 'numbers-and-punctuation',
+                                    maxLength: 3,
+                                }
+                            )}
+                        </View>
+                        <View style={styles.rowItem}>
+                            {renderField(
+                                'lateFineAmount',
+                                `Denda tetap (Rp${MIN_LATE_FINE_AMOUNT.toLocaleString('id-ID')}-${MAX_LATE_FINE_AMOUNT.toLocaleString('id-ID')})`,
+                                {
+                                    required: true,
+                                    placeholder: '10000',
+                                    keyboardType: 'numbers-and-punctuation',
+                                    maxLength: 7,
+                                }
+                            )}
+                        </View>
+                    </View>
                     {renderField('description', 'Deskripsi', {
                         placeholder: 'Catatan singkat lokasi laboratorium',
                         multiline: true,
@@ -430,6 +543,18 @@ const gaya = (theme: Theme) => StyleSheet.create({
         color: theme.colors.textPrimary,
     },
     multiline: { minHeight: 80, textAlignVertical: 'top' },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: {
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: tokens.radius.pill,
+        borderWidth: 1,
+        borderColor: theme.colors.glassBorder,
+        backgroundColor: theme.colors.glassMuted,
+    },
+    chipActive: { backgroundColor: theme.colors.primaryFill, borderColor: theme.colors.primaryFill },
     inputError: { borderColor: theme.colors.error },
     errorText: { color: theme.colors.error, fontFamily: tokens.fonts.medium },
     secondaryButton: {

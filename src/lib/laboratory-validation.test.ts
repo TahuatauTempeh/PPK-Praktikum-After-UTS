@@ -1,6 +1,7 @@
 import {
     getLaboratoryFieldErrors,
     parseCoordinate,
+    parseWholeNumber,
     validateLaboratoryInput,
 } from './laboratory-validation';
 
@@ -72,5 +73,58 @@ describe('parseCoordinate', () => {
     });
     it('teks bukan angka menjadi NaN', () => {
         expect(parseCoordinate('abc')).toBeNaN();
+    });
+});
+
+describe('Sprint 4: mata kuliah, grace period, denda', () => {
+    it('lab baru wajib punya mata kuliah, lab lama tidak', () => {
+        expect(getLaboratoryFieldErrors(VALID, { requireCourse: true }).courseId).toBe('Pilih mata kuliah.');
+        expect(getLaboratoryFieldErrors({ ...VALID, courseId: 'c1' }, { requireCourse: true })).toEqual({});
+        expect(getLaboratoryFieldErrors(VALID)).toEqual({});
+    });
+
+    it('menerima batas grace period 0 dan 120, menolak di luar rentang', () => {
+        expect(getLaboratoryFieldErrors({ ...VALID, gracePeriodMinutes: 0 })).toEqual({});
+        expect(getLaboratoryFieldErrors({ ...VALID, gracePeriodMinutes: 120 })).toEqual({});
+        expect(getLaboratoryFieldErrors({ ...VALID, gracePeriodMinutes: -1 }).gracePeriodMinutes).toBeDefined();
+        expect(getLaboratoryFieldErrors({ ...VALID, gracePeriodMinutes: 121 }).gracePeriodMinutes).toBeDefined();
+        expect(getLaboratoryFieldErrors({ ...VALID, gracePeriodMinutes: Number.NaN }).gracePeriodMinutes).toBeDefined();
+    });
+
+    it('menerima denda Rp1.000 sampai Rp500.000, menolak di luar rentang', () => {
+        expect(getLaboratoryFieldErrors({ ...VALID, lateFineAmount: 1000 })).toEqual({});
+        expect(getLaboratoryFieldErrors({ ...VALID, lateFineAmount: 500000 })).toEqual({});
+        expect(getLaboratoryFieldErrors({ ...VALID, lateFineAmount: 999 }).lateFineAmount).toBeDefined();
+        expect(getLaboratoryFieldErrors({ ...VALID, lateFineAmount: 500001 }).lateFineAmount).toBeDefined();
+    });
+
+    it('validateLaboratoryInput mengisi default 15 menit dan Rp10.000 bila kosong', () => {
+        const clean = validateLaboratoryInput(VALID);
+        expect(clean.gracePeriodMinutes).toBe(15);
+        expect(clean.lateFineAmount).toBe(10000);
+        expect(clean.courseId).toBe('');
+    });
+
+    it('validateLaboratoryInput mempertahankan nilai yang diisi (grace 0 tidak jadi default)', () => {
+        const clean = validateLaboratoryInput({
+            ...VALID,
+            courseId: ' c1 ',
+            gracePeriodMinutes: 0,
+            lateFineAmount: 25000,
+        });
+        expect(clean).toMatchObject({ courseId: 'c1', gracePeriodMinutes: 0, lateFineAmount: 25000 });
+    });
+});
+
+describe('parseWholeNumber', () => {
+    it('membaca bilangan bulat dengan pemisah ribuan', () => {
+        expect(parseWholeNumber('10')).toBe(10);
+        expect(parseWholeNumber('10.000')).toBe(10000);
+        expect(parseWholeNumber(' 25 000 ')).toBe(25000);
+    });
+    it('menolak kosong, huruf, dan desimal negatif', () => {
+        expect(parseWholeNumber('')).toBeNaN();
+        expect(parseWholeNumber('abc')).toBeNaN();
+        expect(parseWholeNumber('-5')).toBeNaN();
     });
 });
