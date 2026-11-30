@@ -9,14 +9,14 @@ function snapshot(id: string, data: Record<string, unknown> | null): DocumentSna
 describe('toUserProfile', () => {
   it('menormalkan profil lengkap', () => {
     const profile = toUserProfile(
-      snapshot('uid-1', {
-        name: 'Bunga Maharani',
-        nim: '231110002',
-        email: 'bunga@example.com',
-        role: 'asisten',
-        isAdmin: true,
-        roleUpdatedBy: 'uid-admin',
-      })
+        snapshot('uid-1', {
+          name: 'Bunga Maharani',
+          nim: '231110002',
+          email: 'bunga@example.com',
+          role: 'asisten',
+          isAdmin: true,
+          roleUpdatedBy: 'uid-admin',
+        })
     );
 
     expect(profile).toMatchObject({
@@ -24,7 +24,7 @@ describe('toUserProfile', () => {
       name: 'Bunga Maharani',
       nim: '231110002',
       email: 'bunga@example.com',
-      role: 'asisten',
+      role: 'asprak',
       isAdmin: true,
       roleUpdatedBy: 'uid-admin',
     });
@@ -46,11 +46,19 @@ describe('toUserProfile', () => {
 
   it('menolak role yang tidak dikenal dan isAdmin yang bukan boolean true', () => {
     const profile = toUserProfile(
-      snapshot('uid-3', { role: 'admin', isAdmin: 'true', name: 'Nadia' })
+        snapshot('uid-3', { role: 'superuser', isAdmin: 'true', name: 'Nadia' })
     );
 
     expect(profile.role).toBe('praktikan');
     expect(profile.isAdmin).toBe(false);
     expect(profile.name).toBe('Nadia');
+  });
+});
+
+describe('toUserProfile peran Sprint 4', () => {
+  it('membaca asisten lama sebagai asprak, dan aslab/admin apa adanya', () => {
+    expect(toUserProfile(snapshot('u1', { role: 'asisten' })).role).toBe('asprak');
+    expect(toUserProfile(snapshot('u2', { role: 'aslab' })).role).toBe('aslab');
+    expect(toUserProfile(snapshot('u3', { role: 'admin' })).role).toBe('admin');
   });
 });
