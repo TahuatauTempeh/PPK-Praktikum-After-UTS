@@ -31,6 +31,12 @@ function sessionWhen(session: FirestoreSession) {
 
 /** Dashboard keberlangsungan lab & keuangan denda untuk Aslab (PRD S4 7.2, 8.3). */
 export default function AslabDashboardScreen() {
+  // Ganti key memasang ulang semua listener Firestore saat pengguna menekan "Coba lagi".
+  const [attempt, setAttempt] = useState(0);
+  return <DashboardContent key={attempt} onRetry={() => setAttempt((n) => n + 1)} />;
+}
+
+function DashboardContent({ onRetry }: { onRetry: () => void }) {
   const styles = useThemedStyles(gaya);
   const { profile } = useAuth();
   const [filter, setFilter] = useState<DashboardPeriodFilter>('day');
@@ -38,7 +44,7 @@ export default function AslabDashboardScreen() {
   const { summary, labNames, loading, error, finesError } = useAslabDashboard(filter, offset);
 
   if (loading) return <LoadingState message="Memuat dashboard..." />;
-  if (error) return <ErrorState message={error} />;
+  if (error) return <ErrorState title="Dashboard tidak dapat dimuat" message={error} onRetry={onRetry} />;
 
   const { kpi, labStatuses, schedule, activityHistory, finance, range } = summary;
   const sessionTotal = kpi.sessions.ongoing + kpi.sessions.scheduled + kpi.sessions.closed;

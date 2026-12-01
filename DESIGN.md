@@ -122,6 +122,7 @@ area; tidak ada palet terpisah per sisi aplikasi.
 | onPrimary | `#FFFFFF` | `#FFFFFF` | Teks di atas `primaryFill` |
 | primarySoft | `#DFE9FA` | `#243564` | Latar aksen lembut dan indikator nav |
 | onPrimarySoft | `#D5E3FF` | `#DCE7FF` | Teks sekunder di atas `primaryFill` |
+| inputBorder | `#7488A8` | `#6B7280` | Garis isian form (4.2) |
 | neutralSoft | `#E5EDF8` | `#1C2947` | Permukaan netral |
 | success | `#23765B` | `#5FD0A8` | Teks dan ikon hadir |
 | successFill | `#23765B` | `#23765B` | Isian tombol sukses |
@@ -762,6 +763,7 @@ Repo tidak punya test suite otomatis.
 | 15 Nov 2026 | Auth: toggle password memakai ikon mata dan tombol submit memakai spinner |
 | 15 Nov 2026 | Bottom bar: `blurMethod`/`blurTarget` Android dipasang setelah target siap agar tidak ada warning fallback |
 | 1 Des 2026 | `StatusBadge` bersama dipulihkan untuk Dashboard Aslab dan status notifikasi; teks tone primary memakai `primary` (sebelumnya `onPrimarySoft` di atas `primarySoft`, kontras buruk di mode terang). `ErrorState`, `LoadingState`, `ConfirmModal`, dan `Toast` memakai token tipografi/radius dan Inter; backdrop `ConfirmModal` memakai `scrim` |
+| 1 Des 2026 | Token `inputBorder` menggantikan garis tegas hardcoded di form izin, kesan pesan, dan review izin; ikon/judul hero Praktikan memakai `onHero`; error Dashboard Aslab punya tombol Coba lagi |
 
 Perbaikan kontras 14 November 2026:
 

@@ -13,6 +13,7 @@ function mockDates() {
 }
 
 let mockFinesError: string | null = null;
+let mockAttendanceErrors = 0;
 
 function mockEmit<T>(items: () => T[]) {
   return (onData: (items: T[]) => void) => {
@@ -43,7 +44,15 @@ jest.mock('@/lib/session-actions', () => ({
     { id: 's2', classId: 'k', title: 'Basis Data P2', date: mockDates().tomorrow, startTime: '08:00', endTime: '10:00', room: 'A201', status: 'scheduled', laboratoryId: 'lab-a' },
   ]),
 }));
-jest.mock('@/lib/attendance-service', () => ({ listenAllAttendance: mockEmit(() => []) }));
+jest.mock('@/lib/attendance-service', () => ({
+  listenAllAttendance: (onData: (items: unknown[]) => void, onError: (message: string) => void) => {
+    if (mockAttendanceErrors > 0) {
+      mockAttendanceErrors -= 1;
+      onError('Koneksi terputus.');
+    } else onData([]);
+    return () => {};
+  },
+}));
 jest.mock('@/lib/dashboard-service', () => ({
   listenLabMemberships: mockEmit(() => [
     { laboratoryId: 'lab-a', userId: 'u1', memberRole: 'praktikan', isActive: true },
@@ -64,6 +73,7 @@ jest.mock('@/lib/dashboard-service', () => ({
 
 beforeEach(() => {
   mockFinesError = null;
+  mockAttendanceErrors = 0;
 });
 
 it('menampilkan KPI, status lab, jadwal, dan keuangan denda lab kelolaan', async () => {
@@ -96,4 +106,15 @@ it('tetap menampilkan dashboard saat denda tidak bisa dibaca', async () => {
 
   expect(screen.getByText('Gedung A · Lantai 2 · A201')).toBeTruthy();
   expect(screen.getByText('Data denda tidak dapat dimuat. Akses ditolak.')).toBeTruthy();
+});
+
+it('menampilkan error dengan tombol coba lagi yang memasang ulang listener', async () => {
+  mockAttendanceErrors = 1;
+  await render(<AslabDashboardScreen />);
+
+  expect(screen.getByText('Dashboard tidak dapat dimuat')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Coba lagi'));
+
+  expect(screen.queryByText('Dashboard tidak dapat dimuat')).toBeNull();
+  expect(screen.getByLabelText('Jumlah Lab: 1')).toBeTruthy();
 });

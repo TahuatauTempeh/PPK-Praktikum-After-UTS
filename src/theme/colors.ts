@@ -24,6 +24,8 @@ export type ThemeColors = {
   textPrimary: string;
   textSecondary: string;
   border: string;
+  /** Garis isian form; lebih tegas dari `border` karena isian hanya dikenali dari garisnya. */
+  inputBorder: string;
   hairline: string;
   primary: string;
   primaryFill: string;
@@ -70,6 +72,7 @@ export const light: ThemeColors = {
   textPrimary: '#192138',
   textSecondary: '#4C5D75',
   border: '#CBD8EA',
+  inputBorder: '#7488A8',
   hairline: 'rgba(53,85,142,0.1)',
   primary: '#204CAC',
   primaryFill: '#204CAC',
@@ -116,6 +119,7 @@ export const dark: ThemeColors = {
   textPrimary: '#EAF0FF',
   textSecondary: '#9FB0CE',
   border: 'rgba(255,255,255,0.14)',
+  inputBorder: '#6B7280',
   hairline: 'rgba(255,255,255,0.1)',
   primary: '#8FB0FF',
   primaryFill: '#3A6BDD',

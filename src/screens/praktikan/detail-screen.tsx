@@ -93,9 +93,9 @@ export default function DetailSesiScreen() {
         accessibilityLabel="Kembali"
         style={({ pressed }) => [styles.kembali, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Ikon nama="kembali" ukuran={20} warna="#FFFFFF" />
+        <Ikon nama="kembali" ukuran={20} warna={theme.colors.onHero} />
       </Pressable>
-      <Text accessibilityRole="header" style={[typography.sectionTitle, styles.judulHeader]}>
+      <Text accessibilityRole="header" style={[typography.sectionTitle, styles.judulHeader, { color: theme.colors.onHero }]}>
         Detail sesi
       </Text>
       <View style={styles.penyeimbang} />
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  judulHeader: { flex: 1, textAlign: 'center', color: '#FFFFFF' },
+  judulHeader: { flex: 1, textAlign: 'center' },
   penyeimbang: { width: 44 },
   kartuUtama: { overflow: 'hidden', padding: 20, gap: 14, borderRadius: 28, borderWidth: 1 },
   baris: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },

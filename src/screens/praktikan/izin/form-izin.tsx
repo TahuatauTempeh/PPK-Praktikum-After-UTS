@@ -86,8 +86,7 @@ export function FormIzin({ user, sessions, sesiBerizin, memuatSesi, galatSesi: g
     }
   };
 
-  // isian hanya dikenali dari garisnya, jadi memakai garis tegas DESIGN.md 4.2, bukan token border dekoratif
-  const garisTegas = theme.scheme === 'dark' ? '#6B7280' : '#7488A8';
+  const garisTegas = theme.colors.inputBorder;
   const bingkaiIsian = (adaGalat: boolean) => ({
     backgroundColor: theme.colors.surface,
     borderColor: adaGalat ? theme.colors.error : garisTegas,

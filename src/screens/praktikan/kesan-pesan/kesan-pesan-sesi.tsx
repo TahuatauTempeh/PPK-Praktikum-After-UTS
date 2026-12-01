@@ -78,8 +78,7 @@ export function KesanPesanSesi({ sessionId, user }: KesanPesanSesiProps) {
     }
   };
 
-  // Isian hanya dikenali dari garisnya, jadi memakai garis tegas DESIGN.md 4.2, sama dengan form izin.
-  const garisTegas = theme.scheme === 'dark' ? '#6B7280' : '#7488A8';
+  const garisTegas = theme.colors.inputBorder;
   const kartu = [
     styles.kartu,
     { backgroundColor: theme.colors.glassCard, borderColor: theme.colors.glassBorder, boxShadow: theme.colors.shadow },
