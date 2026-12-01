@@ -22,7 +22,7 @@ const HUB_ITEMS: HubItem[] = [
 
 const menuGap = 10;
 
-/** Hub Manajemen Lab untuk Aslab (PRD S4 8.1: /(aslab)/lab). */
+/** Hub Manajemen Lab untuk Aslab (PRD S4 8.1: /aslab/lab). */
 export default function LabHubScreen() {
     const styles = useThemedStyles(gaya);
 
@@ -33,7 +33,7 @@ export default function LabHubScreen() {
                     title="Manajemen Lab"
                     onBack={() => {
                         if (router.canGoBack()) router.back();
-                        else router.replace('/(aslab)/dashboard' as Href);
+                        else router.replace('/aslab/lab' as Href);
                     }}
                 />
             }
