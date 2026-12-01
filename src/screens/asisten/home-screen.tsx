@@ -26,7 +26,12 @@ export function HomeScreen({ name, scheduleDate, sessions }: Props) {
     const firstName = name.trim().split(/\s+/)[0] || name;
     const { profile } = useAuth();
     // Tile Lab hanya untuk yang boleh mengelola lab (Aslab/Admin); Asprak tidak melihatnya (BR-01).
-    const menu = homeMenu.filter(item => item.id !== 'lab' || canManageLabs(profile));
+    // Tile Sesi Saya hanya untuk Asprak, karena rute (asprak) dijaga peran asprak (BR-06).
+    const menu = homeMenu.filter(
+        item =>
+            (item.id !== 'lab' || canManageLabs(profile)) &&
+            (item.id !== 'sesi-saya' || profile?.role === 'asprak')
+    );
 
     return (
         <AssistantScreen edges={['top', 'left', 'right']}>
