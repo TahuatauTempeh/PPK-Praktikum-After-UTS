@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  getLabByName,
   getSessionByTitle,
   loginAs,
   waitForAsistenHome,
 } from '../helpers';
 
 test('asisten menyiapkan lab dan siklus sesi', { tag: '@critical' }, async ({ page }) => {
-  await loginAs(page, 'asisten@test.local');
+  // Tambah lab hanya boleh Aslab/Admin (BR-01), jadi alur ini memakai akun admin.
+  await loginAs(page, 'admin@test.local');
   await waitForAsistenHome(page);
 
   await page.goto('/asisten/lab/baru');
@@ -18,8 +20,21 @@ test('asisten menyiapkan lab dan siklus sesi', { tag: '@critical' }, async ({ pa
   await page.getByTestId('lab-latitude').fill('-7.0519');
   await page.getByTestId('lab-longitude').fill('110.4383');
   await page.getByTestId('lab-radius').fill('100');
+  await page.getByTestId(/^lab-mk-/).first().click();
   await page.getByTestId('lab-simpan').click();
+  await expect.poll(() => getLabByName('Lab Critical')).not.toBeNull();
+
+  await page.goto('/aslab/lab');
   await expect(page.getByText('Lab Critical')).toBeVisible();
+
+  // Sesi dibuat oleh asisten pemilik kelas (admin tidak punya kelas, tombol tambah nonaktif).
+  // Helper logout hanya untuk /profil praktikan; profil staf ada di /asisten/profil.
+  await page.goto('/asisten/profil');
+  await page.getByRole('button', { name: 'Keluar dari akun' }).click();
+  await page.getByText('Ya', { exact: true }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await loginAs(page, 'asisten@test.local');
+  await waitForAsistenHome(page);
 
   await page.goto('/asisten/atur-sesi');
   await page.getByTestId('sesi-tambah').click();

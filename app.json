@@ -54,7 +54,8 @@
           "defaultChannel": "praktikum"
         }
       ],
-      "./plugins/with-e2e-cleartext"
+      "./plugins/with-e2e-cleartext",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

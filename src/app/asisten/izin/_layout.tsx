@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 
 import { useAuth } from '@/context/auth-context';
+import { isStaffRole } from '@/lib/roles';
 
 /**
  * Halaman izin asisten berada di luar Stack.Protected root, jadi penjagaan peran dilakukan di sini
@@ -9,7 +10,7 @@ import { useAuth } from '@/context/auth-context';
 export default function IzinAsistenLayout() {
   const { profile } = useAuth();
 
-  if (profile?.role !== 'asisten') {
+  if (!isStaffRole(profile?.role)) {
     return <Redirect href={profile ? '/(praktikan)' : '/login'} />;
   }
 

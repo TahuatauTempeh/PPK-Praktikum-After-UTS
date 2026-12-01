@@ -24,7 +24,7 @@ import { toUserProfile } from '@/lib/firebase/converters';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
 import { HeroCard } from '@/screens/shared/components/hero-card';
-import type { Role, UserProfile } from '@/types';
+import type { UserProfile, UserRole } from '@/types';
 
 import { AdminRoleConfirmation } from './components/admin-role-confirmation';
 import { AssistantSurface } from './components/assistant-screen';
@@ -37,13 +37,21 @@ import {
   type Theme,
 } from '@/theme';
 
-type Filter = 'all' | Role;
+type Filter = 'all' | UserRole;
 
 const filters: readonly { value: Filter; label: string }[] = [
   { value: 'all', label: 'Semua' },
   { value: 'praktikan', label: 'Praktikan' },
-  { value: 'asisten', label: 'Asisten' },
+  { value: 'asprak', label: 'Asprak' },
+  { value: 'aslab', label: 'Aslab' },
 ];
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  praktikan: 'Praktikan',
+  asprak: 'Asprak',
+  aslab: 'Aslab',
+  admin: 'Admin',
+};
 
 /** Kelola pengguna: pencarian, filter peran, dan perubahan role oleh admin. */
 export function AdminScreen() {
@@ -63,16 +71,16 @@ export function AdminScreen() {
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
-      query(collection(getDb(), COLLECTIONS.users), orderBy('createdAt', 'desc')),
-      (snapshot) => {
-        setUsers(snapshot.docs.map((item) => toUserProfile(item)));
-        setError(null);
-        setLoading(false);
-      },
-      (snapshotError) => {
-        setError(mapFirebaseError(snapshotError).message);
-        setLoading(false);
-      }
+        query(collection(getDb(), COLLECTIONS.users), orderBy('createdAt', 'desc')),
+        (snapshot) => {
+          setUsers(snapshot.docs.map((item) => toUserProfile(item)));
+          setError(null);
+          setLoading(false);
+        },
+        (snapshotError) => {
+          setError(mapFirebaseError(snapshotError).message);
+          setLoading(false);
+        }
     );
 
     return unsubscribe;
@@ -84,30 +92,35 @@ export function AdminScreen() {
     return users.filter((user) => {
       const matchesFilter = filter === 'all' || user.role === filter;
       const matchesSearch =
-        !term ||
-        [user.name, user.email, user.nim].some((value) =>
-          value.toLowerCase().includes(term)
-        );
+          !term ||
+          [user.name, user.email, user.nim].some((value) =>
+              value.toLowerCase().includes(term)
+          );
       return matchesFilter && matchesSearch;
     });
   }, [users, filter, search]);
 
   const counts = useMemo(
-    () => ({
-      all: users.length,
-      praktikan: users.filter((user) => user.role === 'praktikan').length,
-      asisten: users.filter((user) => user.role === 'asisten').length,
-    }),
-    [users]
+      () => ({
+        all: users.length,
+        praktikan: users.filter((user) => user.role === 'praktikan').length,
+        asprak: users.filter((user) => user.role === 'asprak').length,
+        aslab: users.filter((user) => user.role === 'aslab').length,
+        admin: users.filter((user) => user.role === 'admin').length,
+      }),
+      [users]
   );
 
   const canChange = (user: UserProfile) =>
-    !!profile?.isAdmin && user.id !== profile.id && !user.isAdmin;
+      !!profile?.isAdmin &&
+      user.id !== profile.id &&
+      !user.isAdmin &&
+      (user.role === 'praktikan' || user.role === 'asprak');
 
   const changeRole = async (target: UserProfile) => {
     if (!profile?.isAdmin || !canChange(target)) return;
 
-    const nextRole: Role = target.role === 'praktikan' ? 'asisten' : 'praktikan';
+    const nextRole: UserRole = target.role === 'praktikan' ? 'asprak' : 'praktikan';
     setPendingId(target.id);
     setActionError(null);
 
@@ -120,12 +133,12 @@ export function AdminScreen() {
         updatedAt: serverTimestamp(),
       });
       logActionInBatch(
-        batch,
-        nextRole === 'asisten' ? 'promote' : 'demote',
-        COLLECTIONS.users,
-        target.id,
-        { role: target.role },
-        { role: nextRole }
+          batch,
+          nextRole === 'asprak' ? 'promote' : 'demote',
+          COLLECTIONS.users,
+          target.id,
+          { role: target.role },
+          { role: nextRole }
       );
       await batch.commit();
     } catch (changeError) {
@@ -136,260 +149,260 @@ export function AdminScreen() {
   };
 
   const screenStatus: 'loading' | 'error' | 'empty' | 'ready' = loading
-    ? 'loading'
-    : error
-      ? 'error'
-      : visibleUsers.length === 0
-        ? 'empty'
-        : 'ready';
+      ? 'loading'
+      : error
+          ? 'error'
+          : visibleUsers.length === 0
+              ? 'empty'
+              : 'ready';
 
   const metrics = [
     { label: 'Akun', value: loading || error ? '—' : counts.all },
     { label: 'Praktikan', value: loading || error ? '—' : counts.praktikan },
-    { label: 'Asisten', value: loading || error ? '—' : counts.asisten },
+    { label: 'Asprak', value: loading || error ? '—' : counts.asprak },
   ];
 
   const header = (
-    <View style={styles.headerBlock}>
-      <HeroCard
-        backgroundColor={theme.colors.glassHero}
-        watermark={<ScheduleIcon name="usersWhite" size={126} />}
-        padding={20}
-        gap={12}
-      >
-        <AssistantText style={styles.eyebrow}>MANAJEMEN AKSES</AssistantText>
-        <AssistantText variant="pageTitle" accessibilityRole="header" style={styles.heroTitle}>
-          Kelola pengguna
-        </AssistantText>
-        <View style={styles.metrics} accessibilityLiveRegion="polite">
-          {metrics.map((metric, index) => (
-            <View
-              key={metric.label}
-              style={[styles.metric, index < metrics.length - 1 && styles.metricDivider]}
-            >
-              <AssistantText style={styles.metricValue} numberOfLines={1}>
-                {metric.value}
-              </AssistantText>
-              <AssistantText variant="caption" style={styles.metricLabel}>
-                {metric.label}
-              </AssistantText>
-            </View>
-          ))}
-        </View>
-      </HeroCard>
-
-      <View style={styles.controls}>
-        <TextInput
-          accessibilityLabel="Cari pengguna"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Cari nama, email, atau NIM"
-          placeholderTextColor={theme.colors.textSecondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          style={styles.search}
-        />
-
-        <View style={styles.filters} accessibilityLabel="Filter peran pengguna">
-          {filters.map(({ value, label }) => {
-            const active = filter === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityLabel={`${label}, ${counts[value]} akun`}
-                accessibilityState={{ selected: active }}
-                onPress={() => setFilter(value)}
-                style={({ pressed }) => [
-                  styles.filter,
-                  active && styles.filterActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <AssistantText style={[styles.filterLabel, active && styles.filterLabelActive]}>
-                  {label}
-                </AssistantText>
-                <AssistantText style={[styles.filterCount, active && styles.filterCountActive]}>
-                  {counts[value]}
-                </AssistantText>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {actionError ? (
-          <AssistantText accessibilityRole="alert" style={styles.actionError}>
-            {actionError}
+      <View style={styles.headerBlock}>
+        <HeroCard
+            backgroundColor={theme.colors.glassHero}
+            watermark={<ScheduleIcon name="usersWhite" size={126} />}
+            padding={20}
+            gap={12}
+        >
+          <AssistantText style={styles.eyebrow}>MANAJEMEN AKSES</AssistantText>
+          <AssistantText variant="pageTitle" accessibilityRole="header" style={styles.heroTitle}>
+            Kelola pengguna
           </AssistantText>
-        ) : null}
+          <View style={styles.metrics} accessibilityLiveRegion="polite">
+            {metrics.map((metric, index) => (
+                <View
+                    key={metric.label}
+                    style={[styles.metric, index < metrics.length - 1 && styles.metricDivider]}
+                >
+                  <AssistantText style={styles.metricValue} numberOfLines={1}>
+                    {metric.value}
+                  </AssistantText>
+                  <AssistantText variant="caption" style={styles.metricLabel}>
+                    {metric.label}
+                  </AssistantText>
+                </View>
+            ))}
+          </View>
+        </HeroCard>
+
+        <View style={styles.controls}>
+          <TextInput
+              accessibilityLabel="Cari pengguna"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Cari nama, email, atau NIM"
+              placeholderTextColor={theme.colors.textSecondary}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              style={styles.search}
+          />
+
+          <View style={styles.filters} accessibilityLabel="Filter peran pengguna">
+            {filters.map(({ value, label }) => {
+              const active = filter === value;
+              return (
+                  <Pressable
+                      key={value}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${label}, ${counts[value]} akun`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setFilter(value)}
+                      style={({ pressed }) => [
+                        styles.filter,
+                        active && styles.filterActive,
+                        pressed && styles.pressed,
+                      ]}
+                  >
+                    <AssistantText style={[styles.filterLabel, active && styles.filterLabelActive]}>
+                      {label}
+                    </AssistantText>
+                    <AssistantText style={[styles.filterCount, active && styles.filterCountActive]}>
+                      {counts[value]}
+                    </AssistantText>
+                  </Pressable>
+              );
+            })}
+          </View>
+
+          {actionError ? (
+              <AssistantText accessibilityRole="alert" style={styles.actionError}>
+                {actionError}
+              </AssistantText>
+          ) : null}
+        </View>
       </View>
-    </View>
   );
 
   const emptyState =
-    screenStatus === 'loading' ? (
-      <View style={styles.state}>
-        <ActivityIndicator color={theme.colors.primary} />
-        <AssistantText tone="secondary">Memuat pengguna...</AssistantText>
-      </View>
-    ) : screenStatus === 'error' ? (
-      <View style={styles.state} accessibilityRole="alert">
-        <AssistantText style={styles.stateTitle}>Gagal memuat pengguna</AssistantText>
-        <AssistantText tone="secondary" style={styles.center}>
-          {error ?? 'Terjadi kesalahan.'}
-        </AssistantText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Coba lagi memuat pengguna"
-          onPress={() => {
-            setLoading(true);
-            setError(null);
-            setRetryKey((value) => value + 1);
-          }}
-          style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
-        >
-          <AssistantText variant="label" style={styles.white}>
-            Coba lagi
-          </AssistantText>
-        </Pressable>
-      </View>
-    ) : (
-      <View style={styles.empty}>
-        <View style={styles.emptyIcon}>
-          <ScheduleIcon name="usersPrimary" size={34} tintColor={theme.colors.primary} />
-        </View>
-        <AssistantText style={styles.emptyTitle} accessibilityRole="header">
-          Tidak ada pengguna
-        </AssistantText>
-        <AssistantText tone="secondary" style={styles.center}>
-          Coba ubah kata kunci atau filter.
-        </AssistantText>
-      </View>
-    );
+      screenStatus === 'loading' ? (
+          <View style={styles.state}>
+            <ActivityIndicator color={theme.colors.primary} />
+            <AssistantText tone="secondary">Memuat pengguna...</AssistantText>
+          </View>
+      ) : screenStatus === 'error' ? (
+          <View style={styles.state} accessibilityRole="alert">
+            <AssistantText style={styles.stateTitle}>Gagal memuat pengguna</AssistantText>
+            <AssistantText tone="secondary" style={styles.center}>
+              {error ?? 'Terjadi kesalahan.'}
+            </AssistantText>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Coba lagi memuat pengguna"
+                onPress={() => {
+                  setLoading(true);
+                  setError(null);
+                  setRetryKey((value) => value + 1);
+                }}
+                style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
+            >
+              <AssistantText variant="label" style={styles.white}>
+                Coba lagi
+              </AssistantText>
+            </Pressable>
+          </View>
+      ) : (
+          <View style={styles.empty}>
+            <View style={styles.emptyIcon}>
+              <ScheduleIcon name="usersPrimary" size={34} tintColor={theme.colors.primary} />
+            </View>
+            <AssistantText style={styles.emptyTitle} accessibilityRole="header">
+              Tidak ada pengguna
+            </AssistantText>
+            <AssistantText tone="secondary" style={styles.center}>
+              Coba ubah kata kunci atau filter.
+            </AssistantText>
+          </View>
+      );
 
   return (
-    <>
-      <View
-        style={styles.screen}
-        aria-hidden={confirmTarget !== null}
-        importantForAccessibility={confirmTarget ? 'no-hide-descendants' : 'auto'}
-      >
-        <AssistantSurface edges={['top', 'left', 'right']}>
-          <View style={styles.frame}>
-            <FlatList
-              data={screenStatus === 'ready' ? visibleUsers : []}
-              keyExtractor={(item) => item.id}
-              style={styles.listFlex}
-              contentContainerStyle={[
-                styles.list,
-                { paddingBottom: tokens.spacing.page + tabBarInset },
-              ]}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              ListHeaderComponent={header}
-              ListEmptyComponent={emptyState}
-              renderItem={({ item }) => {
-                const asisten = item.role === 'asisten';
-                const roleLabel = asisten ? 'Asisten' : 'Praktikan';
-                const roleBackground = asisten ? theme.colors.primarySoft : theme.colors.neutralSoft;
-                const roleColor = asisten ? theme.colors.primary : theme.colors.textSecondary;
-                const pending = pendingId === item.id;
+      <>
+        <View
+            style={styles.screen}
+            aria-hidden={confirmTarget !== null}
+            importantForAccessibility={confirmTarget ? 'no-hide-descendants' : 'auto'}
+        >
+          <AssistantSurface edges={['top', 'left', 'right']}>
+            <View style={styles.frame}>
+              <FlatList
+                  data={screenStatus === 'ready' ? visibleUsers : []}
+                  keyExtractor={(item) => item.id}
+                  style={styles.listFlex}
+                  contentContainerStyle={[
+                    styles.list,
+                    { paddingBottom: tokens.spacing.page + tabBarInset },
+                  ]}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  ListHeaderComponent={header}
+                  ListEmptyComponent={emptyState}
+                  renderItem={({ item }) => {
+                    const asisten = item.role !== 'praktikan';
+                    const roleLabel = ROLE_LABELS[item.role];
+                    const roleBackground = asisten ? theme.colors.primarySoft : theme.colors.neutralSoft;
+                    const roleColor = asisten ? theme.colors.primary : theme.colors.textSecondary;
+                    const pending = pendingId === item.id;
 
-                return (
-                  <View style={styles.card}>
-                    <View style={styles.cardInfo}>
-                      <View style={styles.nameRow}>
-                        <AssistantText style={styles.name}>
-                          {item.name}
-                        </AssistantText>
-                        <View style={styles.badges}>
-                          <View style={[styles.badge, { backgroundColor: roleBackground }]}>
-                            <AssistantText style={[styles.badgeText, { color: roleColor }]}>
-                              {roleLabel}
+                    return (
+                        <View style={styles.card}>
+                          <View style={styles.cardInfo}>
+                            <View style={styles.nameRow}>
+                              <AssistantText style={styles.name}>
+                                {item.name}
+                              </AssistantText>
+                              <View style={styles.badges}>
+                                <View style={[styles.badge, { backgroundColor: roleBackground }]}>
+                                  <AssistantText style={[styles.badgeText, { color: roleColor }]}>
+                                    {roleLabel}
+                                  </AssistantText>
+                                </View>
+                                {item.isAdmin ? (
+                                    <View style={[styles.badge, { backgroundColor: theme.colors.lime }]}>
+                                      <AssistantText
+                                          style={[styles.badgeText, { color: theme.colors.onLime }]}
+                                      >
+                                        Admin
+                                      </AssistantText>
+                                    </View>
+                                ) : null}
+                              </View>
+                            </View>
+                            <AssistantText
+                                variant="caption"
+                                tone="secondary"
+                                numberOfLines={1}
+                                style={styles.meta}
+                            >
+                              {item.nim} · {item.email}
                             </AssistantText>
                           </View>
-                          {item.isAdmin ? (
-                            <View style={[styles.badge, { backgroundColor: theme.colors.lime }]}>
-                              <AssistantText
-                                style={[styles.badgeText, { color: theme.colors.onLime }]}
+
+                          {canChange(item) ? (
+                              <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={
+                                    asisten
+                                        ? `Jadikan ${item.name} sebagai Praktikan`
+                                        : `Jadikan ${item.name} sebagai Asisten`
+                                  }
+                                  accessibilityState={{ disabled: pending }}
+                                  disabled={pending}
+                                  onPress={() => setConfirmTarget(item)}
+                                  style={({ pressed }) => [
+                                    styles.action,
+                                    {
+                                      backgroundColor: pending
+                                          ? theme.colors.neutralSoft
+                                          : asisten
+                                              ? theme.colors.errorSoft
+                                              : theme.colors.primarySoft,
+                                    },
+                                    pressed && !pending && styles.pressed,
+                                  ]}
                               >
-                                Admin
-                              </AssistantText>
-                            </View>
+                                <AssistantText
+                                    style={[
+                                      styles.actionText,
+                                      {
+                                        color: pending
+                                            ? theme.colors.textSecondary
+                                            : asisten
+                                                ? theme.colors.error
+                                                : theme.colors.primary,
+                                      },
+                                    ]}
+                                >
+                                  {asisten ? 'Jadikan Praktikan' : 'Jadikan Asisten'}
+                                </AssistantText>
+                              </Pressable>
                           ) : null}
                         </View>
-                      </View>
-                      <AssistantText
-                        variant="caption"
-                        tone="secondary"
-                        numberOfLines={1}
-                        style={styles.meta}
-                      >
-                        {item.nim} · {item.email}
-                      </AssistantText>
-                    </View>
+                    );
+                  }}
+              />
+            </View>
+          </AssistantSurface>
+        </View>
 
-                    {canChange(item) ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          asisten
-                            ? `Jadikan ${item.name} sebagai Praktikan`
-                            : `Jadikan ${item.name} sebagai Asisten`
-                        }
-                        accessibilityState={{ disabled: pending }}
-                        disabled={pending}
-                        onPress={() => setConfirmTarget(item)}
-                        style={({ pressed }) => [
-                          styles.action,
-                          {
-                            backgroundColor: pending
-                              ? theme.colors.neutralSoft
-                              : asisten
-                                ? theme.colors.errorSoft
-                                : theme.colors.primarySoft,
-                          },
-                          pressed && !pending && styles.pressed,
-                        ]}
-                      >
-                        <AssistantText
-                          style={[
-                            styles.actionText,
-                            {
-                              color: pending
-                                ? theme.colors.textSecondary
-                                : asisten
-                                  ? theme.colors.error
-                                  : theme.colors.primary,
-                            },
-                          ]}
-                        >
-                          {asisten ? 'Jadikan Praktikan' : 'Jadikan Asisten'}
-                        </AssistantText>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                );
-              }}
+        {confirmTarget ? (
+            <AdminRoleConfirmation
+                target={confirmTarget}
+                onCancel={() => setConfirmTarget(null)}
+                onConfirm={() => {
+                  const target = confirmTarget;
+                  setConfirmTarget(null);
+                  if (target) void changeRole(target);
+                }}
             />
-          </View>
-        </AssistantSurface>
-      </View>
-
-      {confirmTarget ? (
-        <AdminRoleConfirmation
-          target={confirmTarget}
-          onCancel={() => setConfirmTarget(null)}
-          onConfirm={() => {
-            const target = confirmTarget;
-            setConfirmTarget(null);
-            if (target) void changeRole(target);
-          }}
-        />
-      ) : null}
-    </>
+        ) : null}
+      </>
   );
 }
 

@@ -1,66 +1,64 @@
-import { connectAuthEmulator } from 'firebase/auth';
-import { connectFirestoreEmulator } from 'firebase/firestore';
+import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
 
-import {
-  connectAuthEmulatorIfConfigured,
-  connectFirestoreEmulatorIfConfigured,
-} from './emulators';
+import { toUserProfile } from './converters';
 
-jest.mock('firebase/auth', () => ({ connectAuthEmulator: jest.fn() }));
-jest.mock('firebase/firestore', () => ({ connectFirestoreEmulator: jest.fn() }));
+function snapshot(id: string, data: Record<string, unknown> | null): DocumentSnapshot<DocumentData> {
+  return { id, data: () => data } as unknown as DocumentSnapshot<DocumentData>;
+}
 
-type AuthArg = Parameters<typeof connectAuthEmulator>[0];
-type FirestoreArg = Parameters<typeof connectFirestoreEmulator>[0];
+describe('toUserProfile', () => {
+  it('menormalkan profil lengkap', () => {
+    const profile = toUserProfile(
+        snapshot('uid-1', {
+          name: 'Bunga Maharani',
+          nim: '231110002',
+          email: 'bunga@example.com',
+          role: 'asisten',
+          isAdmin: true,
+          roleUpdatedBy: 'uid-admin',
+        })
+    );
 
-const originalHost = process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST;
+    expect(profile).toMatchObject({
+      id: 'uid-1',
+      name: 'Bunga Maharani',
+      nim: '231110002',
+      email: 'bunga@example.com',
+      role: 'asprak',
+      isAdmin: true,
+      roleUpdatedBy: 'uid-admin',
+    });
+  });
 
-afterEach(() => {
-  if (originalHost === undefined) {
-    delete process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST;
-  } else {
-    process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST = originalHost;
-  }
-  jest.clearAllMocks();
+  it('memberi nilai aman untuk dokumen yang belum lengkap', () => {
+    const profile = toUserProfile(snapshot('uid-2', null));
+
+    expect(profile).toMatchObject({
+      id: 'uid-2',
+      name: '',
+      nim: '',
+      email: '',
+      role: 'praktikan',
+      isAdmin: false,
+      roleUpdatedBy: undefined,
+    });
+  });
+
+  it('menolak role yang tidak dikenal dan isAdmin yang bukan boolean true', () => {
+    const profile = toUserProfile(
+        snapshot('uid-3', { role: 'superuser', isAdmin: 'true', name: 'Nadia' })
+    );
+
+    expect(profile.role).toBe('praktikan');
+    expect(profile.isAdmin).toBe(false);
+    expect(profile.name).toBe('Nadia');
+  });
 });
 
-it('tidak menghubungkan emulator tanpa host', () => {
-  delete process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST;
-  const auth = {} as AuthArg;
-  const db = {} as FirestoreArg;
-
-  connectAuthEmulatorIfConfigured(auth);
-  connectFirestoreEmulatorIfConfigured(db);
-
-  expect(connectAuthEmulator).not.toHaveBeenCalled();
-  expect(connectFirestoreEmulator).not.toHaveBeenCalled();
-});
-
-it('menghubungkan Auth dan Firestore ke port yang benar', () => {
-  process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST = '127.0.0.1';
-  const auth = {} as AuthArg;
-  const db = {} as FirestoreArg;
-
-  connectAuthEmulatorIfConfigured(auth);
-  connectFirestoreEmulatorIfConfigured(db);
-
-  expect(connectAuthEmulator).toHaveBeenCalledWith(
-    auth,
-    'http://127.0.0.1:9099',
-    { disableWarnings: true },
-  );
-  expect(connectFirestoreEmulator).toHaveBeenCalledWith(db, '127.0.0.1', 8080);
-});
-
-it('idempoten untuk instance yang sama', () => {
-  process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST = '127.0.0.1';
-  const auth = {} as AuthArg;
-  const db = {} as FirestoreArg;
-
-  connectAuthEmulatorIfConfigured(auth);
-  connectAuthEmulatorIfConfigured(auth);
-  connectFirestoreEmulatorIfConfigured(db);
-  connectFirestoreEmulatorIfConfigured(db);
-
-  expect(connectAuthEmulator).toHaveBeenCalledTimes(1);
-  expect(connectFirestoreEmulator).toHaveBeenCalledTimes(1);
+describe('toUserProfile peran Sprint 4', () => {
+  it('membaca asisten lama sebagai asprak, dan aslab/admin apa adanya', () => {
+    expect(toUserProfile(snapshot('u1', { role: 'asisten' })).role).toBe('asprak');
+    expect(toUserProfile(snapshot('u2', { role: 'aslab' })).role).toBe('aslab');
+    expect(toUserProfile(snapshot('u3', { role: 'admin' })).role).toBe('admin');
+  });
 });

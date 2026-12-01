@@ -1,5 +1,6 @@
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
 
+import { normalizeUserRole } from '@/lib/roles';
 import type { UserProfile } from '@/types';
 
 export function toUserProfile(snapshot: DocumentSnapshot<DocumentData>): UserProfile {
@@ -10,7 +11,7 @@ export function toUserProfile(snapshot: DocumentSnapshot<DocumentData>): UserPro
     name: typeof data.name === 'string' ? data.name : '',
     nim: typeof data.nim === 'string' ? data.nim : '',
     email: typeof data.email === 'string' ? data.email : '',
-    role: data.role === 'asisten' ? 'asisten' : 'praktikan',
+    role: normalizeUserRole(data.role),
     isAdmin: data.isAdmin === true,
     roleUpdatedBy: typeof data.roleUpdatedBy === 'string' ? data.roleUpdatedBy : undefined,
     roleUpdatedAt: data.roleUpdatedAt,

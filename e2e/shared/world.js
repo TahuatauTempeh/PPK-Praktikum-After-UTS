@@ -21,7 +21,7 @@ function requireEmulatorEnv() {
   const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
   if (!firestoreHost || !authHost) {
     throw new Error(
-      'FIRESTORE_EMULATOR_HOST/FIREBASE_AUTH_EMULATOR_HOST kosong. Jalankan lewat firebase emulators:exec.',
+        'FIRESTORE_EMULATOR_HOST/FIREBASE_AUTH_EMULATOR_HOST kosong. Jalankan lewat firebase emulators:exec.',
     );
   }
   return { firestoreHost, authHost };
@@ -82,6 +82,14 @@ async function seedBaseline(db, auth, now = new Date()) {
       role: 'asisten',
     },
     {
+      uid: IDS.users.admin,
+      email: 'admin@test.local',
+      name: 'Admin E2E',
+      nim: 'ADM',
+      role: 'asisten',
+      isAdmin: true,
+    },
+    {
       uid: IDS.users.praktikan1,
       email: 'praktikan1@test.local',
       name: 'Praktikan Satu',
@@ -105,7 +113,7 @@ async function seedBaseline(db, auth, now = new Date()) {
       nim: user.nim,
       email: user.email,
       role: user.role,
-      isAdmin: false,
+      isAdmin: Boolean(user.isAdmin),
       createdAt: now,
       updatedAt: now,
     });
@@ -136,6 +144,16 @@ async function seedBaseline(db, auth, now = new Date()) {
     description: '',
     isActive: true,
     updatedBy: IDS.users.asisten,
+    createdAt: now,
+    updatedAt: now,
+  });
+  // Form tambah lab mewajibkan memilih mata kuliah; mata kuliah hanya dibuat lewat seed.
+  batch.set(db.collection('courses').doc('e2e-course'), {
+    code: 'IF201',
+    name: 'Basis Data E2E',
+    semester: '2026/2027-Ganjil',
+    aslabIds: [IDS.users.admin],
+    isActive: true,
     createdAt: now,
     updatedAt: now,
   });
@@ -184,8 +202,8 @@ function tomorrowWIB(now = new Date()) {
 async function resetEmulator(projectId) {
   const { firestoreHost, authHost } = requireEmulatorEnv();
   await clearEmulator(
-    firestoreHost,
-    `/emulator/v1/projects/${projectId}/databases/(default)/documents`,
+      firestoreHost,
+      `/emulator/v1/projects/${projectId}/databases/(default)/documents`,
   );
   await clearEmulator(authHost, `/emulator/v1/projects/${projectId}/accounts`);
 }
@@ -216,14 +234,6 @@ async function seedFull(db, auth, now = new Date()) {
   const range = currentTimeRange(now);
 
   const extraUsers = [
-    {
-      uid: IDS.users.admin,
-      email: 'admin@test.local',
-      name: 'Admin E2E',
-      nim: 'ADM',
-      role: 'asisten',
-      isAdmin: true,
-    },
     {
       uid: IDS.users.praktikan3,
       email: 'praktikan3@test.local',
@@ -268,33 +278,33 @@ async function seedFull(db, auth, now = new Date()) {
   });
 
   batch.set(
-    db.collection('sessions').doc(IDS.sessions.scheduled),
-    sessionData('scheduled', date, { title: 'Sesi Scheduled', startTime: '10:00', endTime: '12:00' }),
+      db.collection('sessions').doc(IDS.sessions.scheduled),
+      sessionData('scheduled', date, { title: 'Sesi Scheduled', startTime: '10:00', endTime: '12:00' }),
   );
   batch.set(
-    db.collection('sessions').doc(IDS.sessions.scheduledNoLab),
-    sessionData('scheduled', date, { title: 'Sesi Tanpa Lab', laboratoryId: '' }),
+      db.collection('sessions').doc(IDS.sessions.scheduledNoLab),
+      sessionData('scheduled', date, { title: 'Sesi Tanpa Lab', laboratoryId: '' }),
   );
   batch.set(
-    db.collection('sessions').doc(IDS.sessions.tomorrow),
-    sessionData('scheduled', tomorrow, {
-      title: 'Sesi Besok',
-      classId: IDS.classes.a,
-      laboratoryId: IDS.labs.a,
-      startTime: '08:00',
-      endTime: '09:40',
-    }),
+      db.collection('sessions').doc(IDS.sessions.tomorrow),
+      sessionData('scheduled', tomorrow, {
+        title: 'Sesi Besok',
+        classId: IDS.classes.a,
+        laboratoryId: IDS.labs.a,
+        startTime: '08:00',
+        endTime: '09:40',
+      }),
   );
   batch.set(
-    db.collection('sessions').doc(IDS.sessions.openNoLab),
-    sessionData('open', date, { title: 'Sesi Open Tanpa Lab', laboratoryId: '' }),
+      db.collection('sessions').doc(IDS.sessions.openNoLab),
+      sessionData('open', date, { title: 'Sesi Open Tanpa Lab', laboratoryId: '' }),
   );
   batch.set(
-    db.collection('sessions').doc(IDS.sessions.openInactiveLab),
-    sessionData('open', date, {
-      title: 'Sesi Open Lab Nonaktif',
-      laboratoryId: IDS.labs.inactive,
-    }),
+      db.collection('sessions').doc(IDS.sessions.openInactiveLab),
+      sessionData('open', date, {
+        title: 'Sesi Open Lab Nonaktif',
+        laboratoryId: IDS.labs.inactive,
+      }),
   );
   for (const key of [
     'openDuplicate',
@@ -304,48 +314,25 @@ async function seedFull(db, auth, now = new Date()) {
     'openPermission',
   ]) {
     batch.set(
-      db.collection('sessions').doc(IDS.sessions[key]),
-      sessionData('open', date, {
-        title: `Sesi ${key}`,
-        ...(key === 'openRealtime' ? range : {}),
-      }),
+        db.collection('sessions').doc(IDS.sessions[key]),
+        sessionData('open', date, {
+          title: `Sesi ${key}`,
+          ...(key === 'openRealtime' ? range : {}),
+        }),
     );
   }
   batch.set(
-    db.collection('sessions').doc(IDS.sessions.openKesan),
-    sessionData('closed', date, { title: 'Sesi openKesan' }),
+      db.collection('sessions').doc(IDS.sessions.openKesan),
+      sessionData('closed', date, { title: 'Sesi openKesan' }),
   );
 
   batch.set(
-    db.collection('attendance').doc(`${IDS.sessions.openDuplicate}_${IDS.users.praktikan1}`),
-    {
-      sessionId: IDS.sessions.openDuplicate,
-      userId: IDS.users.praktikan1,
-      userName: 'Praktikan Satu',
-      userNim: '001',
-      recordedAt: now,
-      latitude: -7.0519,
-      longitude: 110.4383,
-      accuracyMeters: 10,
-      distanceMeters: 0,
-      radiusMeters: 100,
-      laboratoryId: IDS.labs.a,
-      locationVerifiedAt: now,
-      mocked: false,
-      source: 'location',
-    },
-  );
-  for (const praktikan of [
-    { uid: IDS.users.praktikan1, name: 'Praktikan Satu', nim: '001' },
-    { uid: IDS.users.praktikan2, name: 'Praktikan Dua', nim: '002' },
-  ]) {
-    batch.set(
-      db.collection('attendance').doc(`${IDS.sessions.openKesan}_${praktikan.uid}`),
+      db.collection('attendance').doc(`${IDS.sessions.openDuplicate}_${IDS.users.praktikan1}`),
       {
-        sessionId: IDS.sessions.openKesan,
-        userId: praktikan.uid,
-        userName: praktikan.name,
-        userNim: praktikan.nim,
+        sessionId: IDS.sessions.openDuplicate,
+        userId: IDS.users.praktikan1,
+        userName: 'Praktikan Satu',
+        userNim: '001',
         recordedAt: now,
         latitude: -7.0519,
         longitude: 110.4383,
@@ -357,63 +344,86 @@ async function seedFull(db, auth, now = new Date()) {
         mocked: false,
         source: 'location',
       },
+  );
+  for (const praktikan of [
+    { uid: IDS.users.praktikan1, name: 'Praktikan Satu', nim: '001' },
+    { uid: IDS.users.praktikan2, name: 'Praktikan Dua', nim: '002' },
+  ]) {
+    batch.set(
+        db.collection('attendance').doc(`${IDS.sessions.openKesan}_${praktikan.uid}`),
+        {
+          sessionId: IDS.sessions.openKesan,
+          userId: praktikan.uid,
+          userName: praktikan.name,
+          userNim: praktikan.nim,
+          recordedAt: now,
+          latitude: -7.0519,
+          longitude: 110.4383,
+          accuracyMeters: 10,
+          distanceMeters: 0,
+          radiusMeters: 100,
+          laboratoryId: IDS.labs.a,
+          locationVerifiedAt: now,
+          mocked: false,
+          source: 'location',
+        },
     );
   }
 
   batch.set(
-    db.collection('permissionRequests').doc('e2e-permission-pending'),
-    {
-      sessionId: IDS.sessions.openRecap,
-      userId: IDS.users.praktikan3,
-      userName: 'Praktikan Tiga',
-      reason: 'Sakit dan perlu istirahat (seed).',
-      aiLabel: 'netral',
-      status: 'pending',
-      reviewedBy: null,
-      reviewedAt: null,
-      createdAt: now,
-    },
+      db.collection('permissionRequests').doc('e2e-permission-pending'),
+      {
+        sessionId: IDS.sessions.openRecap,
+        userId: IDS.users.praktikan3,
+        userName: 'Praktikan Tiga',
+        reason: 'Sakit dan perlu istirahat (seed).',
+        aiLabel: 'netral',
+        status: 'pending',
+        reviewedBy: null,
+        reviewedAt: null,
+        createdAt: now,
+      },
   );
   batch.set(
-    db.collection('permissionRequests').doc('e2e-permission-approved'),
-    {
-      sessionId: IDS.sessions.closed,
-      userId: IDS.users.praktikan2,
-      userName: 'Praktikan Dua',
-      reason: 'Kegiatan lomba di luar kampus.',
-      aiLabel: 'positif',
-      status: 'approved',
-      reviewedBy: IDS.users.asisten,
-      reviewedAt: now,
-      createdAt: now,
-    },
+      db.collection('permissionRequests').doc('e2e-permission-approved'),
+      {
+        sessionId: IDS.sessions.closed,
+        userId: IDS.users.praktikan2,
+        userName: 'Praktikan Dua',
+        reason: 'Kegiatan lomba di luar kampus.',
+        aiLabel: 'positif',
+        status: 'approved',
+        reviewedBy: IDS.users.asisten,
+        reviewedAt: now,
+        createdAt: now,
+      },
   );
   batch.set(
-    db.collection('permissionRequests').doc('e2e-permission-rejected'),
-    {
-      sessionId: IDS.sessions.closed,
-      userId: IDS.users.praktikan1,
-      userName: 'Praktikan Satu',
-      reason: 'Alasan yang tidak dapat diverifikasi.',
-      aiLabel: 'negatif',
-      status: 'rejected',
-      reviewedBy: IDS.users.asisten,
-      reviewedAt: now,
-      createdAt: now,
-    },
+      db.collection('permissionRequests').doc('e2e-permission-rejected'),
+      {
+        sessionId: IDS.sessions.closed,
+        userId: IDS.users.praktikan1,
+        userName: 'Praktikan Satu',
+        reason: 'Alasan yang tidak dapat diverifikasi.',
+        aiLabel: 'negatif',
+        status: 'rejected',
+        reviewedBy: IDS.users.asisten,
+        reviewedAt: now,
+        createdAt: now,
+      },
   );
   batch.set(
-    db.collection('kesanPesan').doc(`${IDS.sessions.openKesan}_${IDS.users.praktikan2}`),
-    {
-      sessionId: IDS.sessions.openKesan,
-      classId: IDS.classes.a,
-      userId: IDS.users.praktikan2,
-      userName: 'Praktikan Dua',
-      text: 'Praktikum berjalan jelas dan asisten membantu.',
-      aiLabel: 'positif',
-      aiConfidence: 0.9,
-      createdAt: now,
-    },
+      db.collection('kesanPesan').doc(`${IDS.sessions.openKesan}_${IDS.users.praktikan2}`),
+      {
+        sessionId: IDS.sessions.openKesan,
+        classId: IDS.classes.a,
+        userId: IDS.users.praktikan2,
+        userName: 'Praktikan Dua',
+        text: 'Praktikum berjalan jelas dan asisten membantu.',
+        aiLabel: 'positif',
+        aiConfidence: 0.9,
+        createdAt: now,
+      },
   );
   for (const [id, action, collection, docId] of [
     ['e2e-audit-session-open', 'UPDATE', 'sessions', IDS.sessions.scheduled],
@@ -545,9 +555,9 @@ async function cleanupScenario(db, scenario) {
   for (const collection of ['attendance', 'permissionRequests', 'kesanPesan']) {
     for (const sessionId of sessionIds) {
       const snapshot = await db
-        .collection(collection)
-        .where('sessionId', '==', sessionId)
-        .get();
+          .collection(collection)
+          .where('sessionId', '==', sessionId)
+          .get();
       if (snapshot.empty) continue;
       const batch = db.batch();
       for (const doc of snapshot.docs) batch.delete(doc.ref);

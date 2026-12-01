@@ -1,5 +1,5 @@
 /**
- * laboratory-validation.ts: aturan field laboratorium (PRD 7.3, SRS 6.1).
+ * laboratory-validation.ts: aturan field laboratorium (PRD 7.3, SRS 6.1, PRD S4 7.1).
  * Murni dan tanpa dependensi Firebase, sehingga mudah diuji dan dipakai form.
  */
 
@@ -10,7 +10,16 @@ import {
     MAX_RADIUS_METERS,
     MIN_RADIUS_METERS,
 } from '@/lib/geo';
-import type { CreateLaboratoryInput } from '@/types';
+import { isValidGracePeriod, isValidLateFineAmount } from '@/lib/laboratory-policy';
+import {
+    DEFAULT_GRACE_PERIOD_MINUTES,
+    DEFAULT_LATE_FINE_AMOUNT,
+    MAX_GRACE_PERIOD_MINUTES,
+    MAX_LATE_FINE_AMOUNT,
+    MIN_GRACE_PERIOD_MINUTES,
+    MIN_LATE_FINE_AMOUNT,
+    type CreateLaboratoryInput,
+} from '@/types';
 
 export type LaboratoryField =
     | 'name'
@@ -21,7 +30,10 @@ export type LaboratoryField =
     | 'latitude'
     | 'longitude'
     | 'radiusMeters'
-    | 'description';
+    | 'description'
+    | 'courseId'
+    | 'gracePeriodMinutes'
+    | 'lateFineAmount';
 
 export type LaboratoryFieldErrors = Partial<Record<LaboratoryField, string>>;
 
@@ -33,6 +45,18 @@ export const LABORATORY_LIMITS = {
     room: 40,
     description: 200,
 } as const;
+
+export interface LaboratoryValidationOptions {
+    /** Lab baru wajib punya mata kuliah (PRD S4 FR-ASLAB-01). Lab lama boleh kosong saat diubah. */
+    requireCourse?: boolean;
+}
+
+/** Input yang sudah bersih: field Sprint 4 selalu terisi (default bila kosong). */
+export type CleanLaboratoryInput = CreateLaboratoryInput & {
+    courseId: string;
+    gracePeriodMinutes: number;
+    lateFineAmount: number;
+};
 
 function checkText(
     errors: LaboratoryFieldErrors,
@@ -50,7 +74,10 @@ function checkText(
 }
 
 /** Mengembalikan pesan per field; objek kosong berarti input valid. */
-export function getLaboratoryFieldErrors(input: CreateLaboratoryInput): LaboratoryFieldErrors {
+export function getLaboratoryFieldErrors(
+    input: CreateLaboratoryInput,
+    options: LaboratoryValidationOptions = {}
+): LaboratoryFieldErrors {
     const errors: LaboratoryFieldErrors = {};
 
     checkText(errors, 'name', 'Nama', input.name, true);
@@ -70,12 +97,25 @@ export function getLaboratoryFieldErrors(input: CreateLaboratoryInput): Laborato
         errors.radiusMeters = `Radius harus antara ${MIN_RADIUS_METERS} dan ${MAX_RADIUS_METERS} meter.`;
     }
 
+    if (options.requireCourse && !(input.courseId ?? '').trim()) {
+        errors.courseId = 'Pilih mata kuliah.';
+    }
+    if (input.gracePeriodMinutes !== undefined && !isValidGracePeriod(input.gracePeriodMinutes)) {
+        errors.gracePeriodMinutes = `Toleransi keterlambatan harus bilangan bulat ${MIN_GRACE_PERIOD_MINUTES} sampai ${MAX_GRACE_PERIOD_MINUTES} menit.`;
+    }
+    if (input.lateFineAmount !== undefined && !isValidLateFineAmount(input.lateFineAmount)) {
+        errors.lateFineAmount = `Denda harus bilangan bulat Rp${MIN_LATE_FINE_AMOUNT.toLocaleString('id-ID')} sampai Rp${MAX_LATE_FINE_AMOUNT.toLocaleString('id-ID')}.`;
+    }
+
     return errors;
 }
 
 /** Melempar Error berisi pesan field pertama yang gagal; mengembalikan input yang sudah di-trim. */
-export function validateLaboratoryInput(input: CreateLaboratoryInput): CreateLaboratoryInput {
-    const errors = getLaboratoryFieldErrors(input);
+export function validateLaboratoryInput(
+    input: CreateLaboratoryInput,
+    options: LaboratoryValidationOptions = {}
+): CleanLaboratoryInput {
+    const errors = getLaboratoryFieldErrors(input, options);
     const first = Object.values(errors)[0];
     if (first) throw new Error(first);
 
@@ -89,6 +129,9 @@ export function validateLaboratoryInput(input: CreateLaboratoryInput): CreateLab
         longitude: input.longitude,
         radiusMeters: input.radiusMeters,
         description: input.description.trim(),
+        courseId: (input.courseId ?? '').trim(),
+        gracePeriodMinutes: input.gracePeriodMinutes ?? DEFAULT_GRACE_PERIOD_MINUTES,
+        lateFineAmount: input.lateFineAmount ?? DEFAULT_LATE_FINE_AMOUNT,
     };
 }
 
@@ -96,4 +139,10 @@ export function validateLaboratoryInput(input: CreateLaboratoryInput): CreateLab
 export function parseCoordinate(text: string): number {
     const normalized = text.trim().replace(',', '.');
     return normalized === '' ? Number.NaN : Number(normalized);
+}
+
+/** Bilangan bulat dari teks form; titik, koma, dan spasi pemisah ribuan diabaikan ("10.000" jadi 10000). */
+export function parseWholeNumber(text: string): number {
+    const digits = text.replace(/[.,\s]/g, '');
+    return /^\d+$/.test(digits) ? Number(digits) : Number.NaN;
 }

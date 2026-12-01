@@ -21,9 +21,9 @@ export const praktikanUsers: User[] = [
 // ─── Daftar User Asisten ──────────────────────────────────────────────────────
 
 export const asistenUsers: User[] = [
-  { id: 'a1', name: 'Rizky Maulana', nim: 'AST-001', role: 'asisten' },
-  { id: 'a2', name: 'Sari Indah', nim: 'AST-002', role: 'asisten' },
-  { id: 'a3', name: 'Teguh Wijaya', nim: 'AST-003', role: 'asisten' },
+  { id: 'a1', name: 'Rizky Maulana', nim: 'AST-001', role: 'asprak' },
+  { id: 'a2', name: 'Sari Indah', nim: 'AST-002', role: 'asprak' },
+  { id: 'a3', name: 'Teguh Wijaya', nim: 'AST-003', role: 'asprak' },
 ];
 
 /** Semua user gabungan */
