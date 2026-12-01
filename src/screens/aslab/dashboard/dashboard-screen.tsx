@@ -60,7 +60,7 @@ export default function AslabDashboardScreen() {
             <Pressable
               key={item}
               accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              aria-selected={selected}
               onPress={() => {
                 setFilter(item);
                 setOffset(0);
@@ -238,11 +238,12 @@ function Section({
   const styles = useThemedStyles(gaya);
   return (
     <View style={styles.section}>
-      <AssistantText variant="sectionTitle" accessibilityRole="header" style={styles.onHero}>
+      {/* Bagian ini berada di bawah gradien hero, jadi memakai warna teks biasa. */}
+      <AssistantText variant="sectionTitle" accessibilityRole="header">
         {title}
       </AssistantText>
       {subtitle ? (
-        <AssistantText variant="caption" style={styles.onHero}>
+        <AssistantText variant="caption" tone="secondary">
           {subtitle}
         </AssistantText>
       ) : null}
