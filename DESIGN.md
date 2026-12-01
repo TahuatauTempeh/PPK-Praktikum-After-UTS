@@ -622,6 +622,8 @@ durasi dan easing yang sama dengan indikator bottom tab. Ikon aktif memakai
 ### 8.7 Status
 
 - Badge selalu berisi teks dan titik warna.
+- Pakai `StatusBadge` (`src/components/StatusBadge.tsx`) dengan tone
+  `success`, `primary`, `neutral`, atau `error`; jangan membuat badge lokal baru.
 - Asisten: lime untuk sesi dibuka, netral untuk status lain.
 - Shared: `successSoft` + `success`, `errorSoft` + `error`,
   `primarySoft` + `primary`.
@@ -759,6 +761,7 @@ Repo tidak punya test suite otomatis.
 | 15 Nov 2026 | Pergantian tema memakai fade-through `ThemeFade`: tirai atmosfer tema tujuan 160 ms masuk, palet ditukar saat opak, lalu 220 ms keluar |
 | 15 Nov 2026 | Auth: toggle password memakai ikon mata dan tombol submit memakai spinner |
 | 15 Nov 2026 | Bottom bar: `blurMethod`/`blurTarget` Android dipasang setelah target siap agar tidak ada warning fallback |
+| 1 Des 2026 | `StatusBadge` bersama dipulihkan untuk Dashboard Aslab dan status notifikasi; teks tone primary memakai `primary` (sebelumnya `onPrimarySoft` di atas `primarySoft`, kontras buruk di mode terang). `ErrorState`, `LoadingState`, `ConfirmModal`, dan `Toast` memakai token tipografi/radius dan Inter; backdrop `ConfirmModal` memakai `scrim` |
 
 Perbaikan kontras 14 November 2026:
 

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
+import { StatusBadge, type StatusTone } from '@/components/StatusBadge';
 import { useAuth } from '@/context/auth-context';
 import type { FirestoreSession } from '@/lib/session-actions';
 import { AssistantScreen } from '@/screens/asisten/components/assistant-screen';
@@ -23,7 +24,6 @@ import {
 import { useAslabDashboard } from './use-aslab-dashboard';
 
 const FILTERS: DashboardPeriodFilter[] = ['day', 'week', 'month'];
-type Tone = 'success' | 'primary' | 'neutral' | 'error';
 
 function sessionWhen(session: FirestoreSession) {
   return `${formatSessionDate(session.date)}, ${session.startTime}–${session.endTime} WIB`;
@@ -258,7 +258,7 @@ function Section({
   );
 }
 
-function Row({ title, badge, tone, lines }: { title: string; badge: string; tone: Tone; lines: string[] }) {
+function Row({ title, badge, tone, lines }: { title: string; badge: string; tone: StatusTone; lines: string[] }) {
   const styles = useThemedStyles(gaya);
   return (
     <View style={styles.card}>
@@ -266,11 +266,7 @@ function Row({ title, badge, tone, lines }: { title: string; badge: string; tone
         <AssistantText variant="label" style={styles.rowTitle}>
           {title}
         </AssistantText>
-        <View style={[styles.badge, styles[`badge_${tone}`]]}>
-          <AssistantText variant="tiny" style={styles[`badgeText_${tone}`]}>
-            {badge}
-          </AssistantText>
-        </View>
+        <StatusBadge label={badge} tone={tone} />
       </View>
       {lines.map((line, index) => (
         <AssistantText key={index} variant="caption" tone="secondary">
@@ -340,17 +336,4 @@ const gaya = (theme: Theme) =>
     },
     rowHead: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
     rowTitle: { flex: 1 },
-    badge: {
-      paddingHorizontal: tokens.spacing.sm,
-      paddingVertical: tokens.spacing.xxs,
-      borderRadius: tokens.radius.pill,
-    },
-    badge_success: { backgroundColor: theme.colors.successSoft },
-    badge_primary: { backgroundColor: theme.colors.primarySoft },
-    badge_neutral: { backgroundColor: theme.colors.neutralSoft },
-    badge_error: { backgroundColor: theme.colors.errorSoft },
-    badgeText_success: { color: theme.colors.success, fontFamily: tokens.fonts.semibold },
-    badgeText_primary: { color: theme.colors.onPrimarySoft, fontFamily: tokens.fonts.semibold },
-    badgeText_neutral: { color: theme.colors.textSecondary, fontFamily: tokens.fonts.semibold },
-    badgeText_error: { color: theme.colors.error, fontFamily: tokens.fonts.semibold },
   });
