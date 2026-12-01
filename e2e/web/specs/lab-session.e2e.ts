@@ -4,7 +4,6 @@ import {
   getLabByName,
   getSessionByTitle,
   loginAs,
-  logout,
   waitForAsistenHome,
 } from '../helpers';
 
@@ -29,7 +28,11 @@ test('asisten menyiapkan lab dan siklus sesi', { tag: '@critical' }, async ({ pa
   await expect(page.getByText('Lab Critical')).toBeVisible();
 
   // Sesi dibuat oleh asisten pemilik kelas (admin tidak punya kelas, tombol tambah nonaktif).
-  await logout(page);
+  // Helper logout hanya untuk /profil praktikan; profil staf ada di /asisten/profil.
+  await page.goto('/asisten/profil');
+  await page.getByRole('button', { name: 'Keluar dari akun' }).click();
+  await page.getByText('Ya', { exact: true }).click();
+  await expect(page).toHaveURL(/\/login/);
   await loginAs(page, 'asisten@test.local');
   await waitForAsistenHome(page);
 
