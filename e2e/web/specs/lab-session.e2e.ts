@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  getLabByName,
   getSessionByTitle,
   loginAs,
   waitForAsistenHome,
@@ -19,7 +20,11 @@ test('asisten menyiapkan lab dan siklus sesi', { tag: '@critical' }, async ({ pa
   await page.getByTestId('lab-latitude').fill('-7.0519');
   await page.getByTestId('lab-longitude').fill('110.4383');
   await page.getByTestId('lab-radius').fill('100');
+  await page.getByTestId(/^lab-mk-/).first().click();
   await page.getByTestId('lab-simpan').click();
+  await expect.poll(() => getLabByName('Lab Critical')).not.toBeNull();
+
+  await page.goto('/aslab/lab');
   await expect(page.getByText('Lab Critical')).toBeVisible();
 
   await page.goto('/asisten/atur-sesi');

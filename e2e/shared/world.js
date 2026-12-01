@@ -147,6 +147,16 @@ async function seedBaseline(db, auth, now = new Date()) {
     createdAt: now,
     updatedAt: now,
   });
+  // Form tambah lab mewajibkan memilih mata kuliah; mata kuliah hanya dibuat lewat seed.
+  batch.set(db.collection('courses').doc('e2e-course'), {
+    code: 'IF201',
+    name: 'Basis Data E2E',
+    semester: '2026/2027-Ganjil',
+    aslabIds: [IDS.users.admin],
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  });
   batch.set(db.collection('sessions').doc(IDS.sessions.open), sessionData('open', date));
   batch.set(db.collection('sessions').doc(IDS.sessions.openOut), sessionData('open', date));
   batch.set(db.collection('sessions').doc(IDS.sessions.closed), sessionData('closed', date));
