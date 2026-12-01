@@ -17,6 +17,7 @@ const HUB_ITEMS: HubItem[] = [
     { id: 'bulk-lab', title: 'Bulk Insert Lab', icon: 'calendarPlus', href: '/aslab/bulk/lab' as Href },
     { id: 'bulk-praktikan', title: 'Bulk Insert Praktikan', icon: 'usersPrimary', href: '/aslab/bulk/praktikan' as Href },
     { id: 'bulk-asprak', title: 'Bulk Insert Asprak', icon: 'users', href: '/aslab/bulk/asprak' as Href },
+    { id: 'pindah', title: 'Pindah Lab', icon: 'arrow', href: '/aslab/transfer' as Href },
 ];
 
 const menuGap = 10;
