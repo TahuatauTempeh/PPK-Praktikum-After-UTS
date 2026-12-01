@@ -15,7 +15,7 @@ import { SesiCard } from '@/screens/praktikan/components/sesi-card';
 import { STATUS_LABEL } from '@/screens/praktikan/components/status-label';
 import { formatTanggalPendek, sapaanWIB, tanggalHariIniWIB } from '@/screens/praktikan/format';
 import { useUserPraktikan } from '@/screens/praktikan/guard';
-import { bukaDetailSesi, bukaRiwayat } from '@/screens/praktikan/navigasi';
+import { bukaDetailSesi, bukaPresensi, bukaRiwayat } from '@/screens/praktikan/navigasi';
 import { findOwnAttendance, tanggalAktif, urutkanSesi } from '@/screens/praktikan/selectors';
 import { usePraktikanSchedule } from '@/screens/praktikan/use-praktikan-schedule';
 import { fonts, typography, useTheme } from '@/theme';
@@ -65,7 +65,7 @@ export default function JadwalScreen() {
       />
 
       {berlangsung ? (
-        <SesiBerlangsung session={berlangsung} onPress={() => bukaDetailSesi(berlangsung.id)} />
+        <SesiBerlangsung session={berlangsung} onPress={() => bukaPresensi(berlangsung.id)} />
       ) : null}
 
       <View style={styles.judulBaris}>
@@ -135,6 +135,7 @@ export default function JadwalScreen() {
                 session={session}
                 record={findOwnAttendance(attendance, session.id, currentUser.id)}
                 onPress={() => bukaDetailSesi(session.id)}
+                onPresensi={() => bukaPresensi(session.id)}
               />
             ))}
             {tampil.length === 0 ? (
