@@ -110,6 +110,7 @@ function RootNavigator() {
             </Stack.Protected>
 
             <Stack.Protected guard={profile?.role === 'praktikan'} redirectTo={homeHrefFor(profile)}>
+                <Stack.Screen name="(praktikan)" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="praktikan/sesi/[id]" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="praktikan/presensi/[id]" options={{ animation: 'slide_from_right' }} />
             </Stack.Protected>
@@ -127,13 +128,14 @@ function RootNavigator() {
             </Stack.Protected>
 
             <Stack.Protected guard={canManageLabs(profile)} redirectTo={homeHrefFor(profile)}>
+                <Stack.Screen name="(aslab)" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="aslab/lab" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="aslab/bulk" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="aslab/transfer" options={{ animation: 'slide_from_right' }} />
             </Stack.Protected>
 
             <Stack.Protected guard={profile?.role === 'asprak'} redirectTo={homeHrefFor(profile)}>
-                {/* No regular routes in asprak group yet; protection handled in (asprak)/_layout.tsx */}
+                <Stack.Screen name="(asprak)" options={{ animation: 'slide_from_right' }} />
             </Stack.Protected>
 
             <Stack.Screen name="index" />
