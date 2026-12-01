@@ -100,4 +100,40 @@ describe('useNotificationObserver', () => {
     unmount();
     expect(Notifications.addNotificationResponseReceivedListener).toHaveBeenCalled();
   });
+
+  it('navigates on payment deep link URLs (/praktikan/tagihan/[id] and /praktikan/riwayat-pembayaran)', async () => {
+    (Notifications.getLastNotificationResponseAsync as jest.Mock).mockResolvedValueOnce({
+      notification: {
+        request: {
+          content: {
+            data: { url: '/praktikan/tagihan/S1_u2' },
+          },
+        },
+      },
+    });
+
+    let listenerCallback: ((response: any) => void) | undefined;
+    (Notifications.addNotificationResponseReceivedListener as jest.Mock).mockImplementation((cb) => {
+      listenerCallback = cb;
+      return { remove: jest.fn() };
+    });
+
+    await renderHook(() => useNotificationObserver());
+
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith('/praktikan/tagihan/S1_u2');
+    });
+
+    listenerCallback?.({
+      notification: {
+        request: {
+          content: {
+            data: { url: '/praktikan/riwayat-pembayaran' },
+          },
+        },
+      },
+    });
+
+    expect(router.push).toHaveBeenCalledWith('/praktikan/riwayat-pembayaran');
+  });
 });

@@ -10,14 +10,18 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
 
 import {
+  handleFineCreated,
+  handlePaymentTransactionUpdated,
   handlePermissionReviewed,
   handleSessionUpdated,
   type SendPushMessages,
 } from './notification-handlers';
 import { sendExpoPushMessages } from './notification-helpers';
 import {
+  buildCreateEvent,
   buildUpdateEvent,
   entryFromSnapshot,
+  isPaymentTransactionChangeNotifiable,
   isPermissionChangeNotifiable,
   isSessionChangeNotifiable,
   normalizerFor,
@@ -39,6 +43,8 @@ export interface NotifierLogger {
 export interface NotifierHandlers {
   sessions?: typeof handleSessionUpdated;
   permissionRequests?: typeof handlePermissionReviewed;
+  fines?: typeof handleFineCreated;
+  paymentTransactions?: typeof handlePaymentTransactionUpdated;
 }
 
 export interface SnapshotChange {
@@ -66,7 +72,12 @@ export interface NotificationNotifierOptions {
   retryMs?: number;
 }
 
-const COLLECTIONS: NotificationCollection[] = ['sessions', 'permissionRequests'];
+const COLLECTIONS: NotificationCollection[] = [
+  'sessions',
+  'permissionRequests',
+  'fines',
+  'paymentTransactions',
+];
 const DEFAULT_STATE_COLLECTION = 'notificationState';
 const DEFAULT_HEARTBEAT_MS = 60_000;
 const DEFAULT_RETRY_MS = 5_000;
@@ -86,6 +97,8 @@ function initialState(): Record<NotificationCollection, BaselineState> {
   return {
     sessions: { docs: {} },
     permissionRequests: { docs: {} },
+    fines: { docs: {} },
+    paymentTransactions: { docs: {} },
   };
 }
 
@@ -112,6 +125,9 @@ export class NotificationNotifier {
     this.handlers = {
       sessions: options.handlers?.sessions ?? handleSessionUpdated,
       permissionRequests: options.handlers?.permissionRequests ?? handlePermissionReviewed,
+      fines: options.handlers?.fines ?? handleFineCreated,
+      paymentTransactions:
+        options.handlers?.paymentTransactions ?? handlePaymentTransactionUpdated,
     };
     this.logger = options.logger ?? defaultLogger;
     this.stateCollection = options.stateCollection ?? DEFAULT_STATE_COLLECTION;
@@ -134,6 +150,8 @@ export class NotificationNotifier {
     await this.initialize();
     this.attach('sessions');
     this.attach('permissionRequests');
+    this.attach('fines');
+    this.attach('paymentTransactions');
     this.startHeartbeat();
     this.started = true;
     this.logger.info('[notifier] worker aktif');
@@ -193,6 +211,8 @@ export class NotificationNotifier {
       const before = state.docs[doc.id];
       if (before) {
         await this.dispatch(collection, before, doc, normalize);
+      } else if (collection === 'fines' && change.type === 'added') {
+        await this.dispatchFineCreated(doc, normalize);
       }
 
       state = setBaselineEntry(state, doc.id, entryFromSnapshot(doc, normalize));
@@ -200,6 +220,18 @@ export class NotificationNotifier {
 
     this.states[collection] = state;
     await this.persistStateSafely(collection, state);
+  }
+
+  private async dispatchFineCreated(
+    doc: SnapshotChange['doc'],
+    normalize: Normalizer
+  ): Promise<void> {
+    const event = buildCreateEvent(doc, { fineId: doc.id }, normalize);
+    try {
+      await this.handlers.fines(this.db, event, this.send);
+    } catch (error) {
+      this.logger.error(`[notifier] handler fines gagal untuk ${doc.id}`, error);
+    }
   }
 
   private async dispatch(
@@ -225,6 +257,31 @@ export class NotificationNotifier {
       } catch (error) {
         this.logger.error(`[notifier] handler sessions gagal untuk ${after.id}`, error);
       }
+      return;
+    }
+
+    if (collection === 'paymentTransactions') {
+      if (!isPaymentTransactionChangeNotifiable(before.data, afterData)) return;
+
+      const event = buildUpdateEvent(
+        before,
+        after,
+        { orderId: after.id },
+        normalize
+      );
+
+      try {
+        await this.handlers.paymentTransactions(this.db, event, this.send);
+      } catch (error) {
+        this.logger.error(
+          `[notifier] handler paymentTransactions gagal untuk ${after.id}`,
+          error
+        );
+      }
+      return;
+    }
+
+    if (collection === 'fines') {
       return;
     }
 

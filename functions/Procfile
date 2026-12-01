@@ -1,1 +1,2 @@
+web: node lib/payments/server.js
 worker: node lib/worker.js

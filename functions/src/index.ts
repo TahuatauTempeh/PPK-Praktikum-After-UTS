@@ -9,4 +9,10 @@ import { initializeApp } from 'firebase-admin/app';
 initializeApp();
 
 export { submitAttendance } from './attendance';
-export { onSessionUpdated, onPermissionReviewed } from './notifications';
+export {
+  onFineCreated,
+  onPaymentTransactionUpdated,
+  onPermissionReviewed,
+  onSessionUpdated,
+} from './notifications';
+export { createPayment, midtransWebhook } from './payments';

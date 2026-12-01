@@ -7,10 +7,18 @@
  * yang sama seperti trigger Cloud Functions.
  */
 
-import type { FirestoreUpdateEvent, SnapshotLike } from './notification-handlers';
+import type {
+  FirestoreCreateEvent,
+  FirestoreUpdateEvent,
+  SnapshotLike,
+} from './notification-handlers';
 import { formatSessionDate, isScheduleChanged } from './notification-helpers';
 
-export type NotificationCollection = 'sessions' | 'permissionRequests';
+export type NotificationCollection =
+  | 'sessions'
+  | 'permissionRequests'
+  | 'fines'
+  | 'paymentTransactions';
 
 export interface BaselineEntry {
   data: Record<string, unknown>;
@@ -58,8 +66,44 @@ export function normalizePermissionData(data: Record<string, unknown>): Record<s
   };
 }
 
+export function normalizeFineData(data: Record<string, unknown>): Record<string, unknown> {
+  return {
+    userId: asString(data.userId),
+    sessionId: asString(data.sessionId),
+    sessionTitle: asString(data.sessionTitle),
+    lateMinutes: typeof data.lateMinutes === 'number' ? data.lateMinutes : 0,
+    amount: typeof data.amount === 'number' ? data.amount : 0,
+    status: asString(data.status),
+  };
+}
+
+export function normalizePaymentTransactionData(
+  data: Record<string, unknown>
+): Record<string, unknown> {
+  return {
+    orderId: asString(data.orderId),
+    fineId: asString(data.fineId),
+    userId: asString(data.userId),
+    sessionTitle: asString(data.sessionTitle),
+    amount: typeof data.amount === 'number' ? data.amount : 0,
+    status: asString(data.status),
+    transactionTime: toIsoString(
+      data.transactionTime as { toDate(): Date } | undefined
+    ),
+  };
+}
+
 export function normalizerFor(collection: NotificationCollection): Normalizer {
-  return collection === 'sessions' ? normalizeSessionData : normalizePermissionData;
+  switch (collection) {
+    case 'sessions':
+      return normalizeSessionData;
+    case 'permissionRequests':
+      return normalizePermissionData;
+    case 'fines':
+      return normalizeFineData;
+    case 'paymentTransactions':
+      return normalizePaymentTransactionData;
+  }
 }
 
 /** Mengubah waktu update Firestore menjadi ISO string yang stabil untuk dedupe. */
@@ -184,4 +228,30 @@ export function isPermissionChangeNotifiable(
     (before.status === 'pending' && after.status === 'approved') ||
     (before.status === 'pending' && after.status === 'rejected')
   );
+}
+
+/** Apakah perubahan status transaksi pembayaran layak dinotifikasi (`success`/`failed`). */
+export function isPaymentTransactionChangeNotifiable(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>
+): boolean {
+  if (before.status === after.status) return false;
+  return after.status === 'success' || after.status === 'failed';
+}
+
+/** Membentuk event dokumen baru untuk trigger `fines`. */
+export function buildCreateEvent<TParams>(
+  snapshot: SnapshotLike,
+  params: TParams,
+  normalize: Normalizer
+): FirestoreCreateEvent<TParams> {
+  const data = normalize(snapshot.data() ?? {});
+  return {
+    data: {
+      data: () => data,
+      updateTime: snapshot.updateTime,
+    },
+    params,
+    time: toIsoString(snapshot.updateTime) ?? new Date().toISOString(),
+  };
 }

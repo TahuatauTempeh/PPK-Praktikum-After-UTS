@@ -68,6 +68,14 @@ export default function PraktikanLayout() {
             }}
           />
           <Tabs.Screen
+            name="tagihan"
+            options={{
+              title: 'Tagihan',
+              headerShown: false,
+              tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>💳</Text>,
+            }}
+          />
+          <Tabs.Screen
             name="profil"
             options={{
               title: 'Profil',
