@@ -1,1 +1,1 @@
-export { default } from '@/screens/aslab/aslab-dashboard-screen';
+export { default } from '@/screens/aslab/dashboard/dashboard-screen';

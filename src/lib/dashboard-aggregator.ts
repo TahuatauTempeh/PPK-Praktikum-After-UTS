@@ -13,10 +13,12 @@ import {
 } from '@/lib/laboratory-activity';
 import type {
   AttendanceStatus,
+  Course,
   DashboardPeriodFilter,
   Fine,
   LabMembership,
   Laboratory,
+  UserProfile,
 } from '@/types';
 
 export type DashboardLab = Pick<Laboratory, 'id' | 'name' | 'building' | 'floor' | 'room' | 'isActive'>;
@@ -70,6 +72,25 @@ export interface DashboardSummary<S extends ActivitySession = ActivitySession> {
   schedule: { ongoing: S[]; upcoming: S[] };
   activityHistory: { session: S; attendance: { onTime: number; late: number; excused: number } }[];
   finance: { items: DashboardFine[] };
+}
+
+/**
+ * Lab kelolaan: semua lab untuk Admin; untuk Aslab, lab yang memuat UID-nya di
+ * `aslabIds` atau berada pada mata kuliah yang ia ampu (aturan sama dengan bulk/transfer).
+ */
+export function filterManagedLabs<L extends Pick<Laboratory, 'aslabIds' | 'courseId'>>(
+  labs: readonly L[],
+  courses: readonly Pick<Course, 'id' | 'aslabIds' | 'isActive'>[],
+  profile: Pick<UserProfile, 'id' | 'role' | 'isAdmin'> | null | undefined
+): L[] {
+  if (!profile) return [];
+  if (profile.isAdmin === true || profile.role === 'admin') return [...labs];
+  const courseIds = new Set(
+    courses.filter((c) => c.isActive && c.aslabIds.includes(profile.id)).map((c) => c.id)
+  );
+  return labs.filter(
+    (lab) => lab.aslabIds?.includes(profile.id) || (!!lab.courseId && courseIds.has(lab.courseId))
+  );
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

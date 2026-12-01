@@ -1,5 +1,6 @@
 import {
   aggregateDashboard,
+  filterManagedLabs,
   getPeriodRange,
   type DashboardAttendance,
   type DashboardFine,
@@ -220,5 +221,29 @@ describe('aggregateDashboard', () => {
     );
     expect(result.schedule.ongoing).toEqual([]);
     expect(result.kpi.sessions.ongoing).toBe(0);
+  });
+});
+
+describe('filterManagedLabs', () => {
+  const labs = [
+    { id: 'milik', aslabIds: ['aslab-1'], courseId: '' },
+    { id: 'matkul', aslabIds: [], courseId: 'c1' },
+    { id: 'matkul-nonaktif', aslabIds: [], courseId: 'c2' },
+    { id: 'lain', aslabIds: ['aslab-2'], courseId: 'c3' },
+  ];
+  const courses = [
+    { id: 'c1', aslabIds: ['aslab-1'], isActive: true },
+    { id: 'c2', aslabIds: ['aslab-1'], isActive: false },
+    { id: 'c3', aslabIds: ['aslab-2'], isActive: true },
+  ];
+
+  it('Aslab melihat lab miliknya dan lab pada mata kuliah aktif yang ia ampu', () => {
+    const result = filterManagedLabs(labs, courses, { id: 'aslab-1', role: 'aslab', isAdmin: false });
+    expect(result.map((lab) => lab.id)).toEqual(['milik', 'matkul']);
+  });
+
+  it('Admin melihat semua lab; tanpa profil tidak ada lab', () => {
+    expect(filterManagedLabs(labs, courses, { id: 'x', role: 'asprak', isAdmin: true })).toHaveLength(4);
+    expect(filterManagedLabs(labs, courses, null)).toEqual([]);
   });
 });
