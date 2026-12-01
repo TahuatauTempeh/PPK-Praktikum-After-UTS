@@ -30,5 +30,17 @@ it('menghitung hanya peserta yang terdaftar', () => {
     [enrollment('u1'), enrollment('u2')],
     'c',
   );
-  expect(result).toEqual({ present: 2, total: 2, percent: 100 });
+  expect(result).toEqual({ present: 2, late: 0, excused: 0, total: 2, percent: 100 });
+});
+
+it('izin tidak dihitung hadir dan terlambat tetap hadir', () => {
+  const result = summarizeAttendance(
+    [
+      { ...attendance('u1'), attendanceStatus: 'present_late' },
+      { ...attendance('u2'), attendanceStatus: 'excused' },
+    ],
+    [enrollment('u1'), enrollment('u2'), enrollment('u3')],
+    'c',
+  );
+  expect(result).toEqual({ present: 1, late: 1, excused: 1, total: 3, percent: 33 });
 });

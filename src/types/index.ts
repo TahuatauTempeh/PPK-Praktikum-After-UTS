@@ -81,6 +81,8 @@ export interface AttendanceRecord {
   userId: string;
   userName: string;
   timestamp: string; // ISO datetime saat presensi tercatat
+  /** Sprint 4 (Dev 2): tidak ada pada presensi lama, dibaca tepat waktu. */
+  attendanceStatus?: AttendanceStatus;
 }
 
 // ─── Sprint 2: Skema Firestore (Data Praktikum - Dev 2) ──────────────────────

@@ -119,7 +119,15 @@ describe('usePresensi', () => {
     });
 
     expect(submitAttendanceWithLocation).toHaveBeenCalledWith('s1', DI_LAB, PROFIL);
-    expect(result.current.model.kirim).toEqual({ tahap: 'berhasil', jam: '08.07', distanceMeters: 0, radiusMeters: 100 });
+    expect(result.current.model.kirim).toEqual({
+      tahap: 'berhasil',
+      jam: '08.07',
+      distanceMeters: 0,
+      radiusMeters: 100,
+      status: 'present_on_time',
+      lateMinutes: 0,
+      denda: null,
+    });
   });
 
   it('menampilkan pesan gagal dan memeriksa lokasi ulang bila server menolak jarak', async () => {
@@ -241,7 +249,13 @@ describe('usePresensi', () => {
     } as AttendanceDoc;
     const { result } = await mulai({}, lama);
 
-    expect(result.current.model.catatan).toEqual({ jam: '08.05', adaBuktiLokasi: false, distanceMeters: null });
+    expect(result.current.model.catatan).toEqual({
+      jam: '08.05',
+      adaBuktiLokasi: false,
+      distanceMeters: null,
+      status: 'present_on_time',
+      lateMinutes: 0,
+    });
     expect(result.current.model.kelayakan.alasan).toBe('Sudah presensi pukul 08.05 WIB');
     expect(getFreshPosition).not.toHaveBeenCalled();
   });

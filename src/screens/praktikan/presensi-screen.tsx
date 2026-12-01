@@ -167,6 +167,8 @@ export function PresensiTampilan({ model, aksi }: { model: PresensiViewModel; ak
         catatan={model.catatan}
         kirim={kirim}
         laboratorium={sesi.laboratorium}
+        batasTepatWaktu={sesi.batasTepatWaktu}
+        dendaTerlambat={sesi.dendaTerlambat}
       />
     </Layar>
   );

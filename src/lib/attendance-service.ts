@@ -142,6 +142,7 @@ export function toAttendanceRecord(doc: AttendanceDoc): AttendanceRecord {
     userId: doc.userId,
     userName: doc.userName,
     timestamp: toIsoString(doc.recordedAt) ?? '',
+    ...(doc.attendanceStatus ? { attendanceStatus: doc.attendanceStatus } : {}),
   };
 }
 

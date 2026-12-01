@@ -5,6 +5,7 @@
 
 import type { AksiLokasi, Kelayakan, StateKelayakan } from '@/lib/attendance-rules';
 import { formatDistanceMeters } from '@/lib/geo';
+import type { StatusKehadiran } from '@/lib/lateness';
 import type { SessionStatus } from '@/types';
 
 export interface SesiPresensiTampil {
@@ -22,6 +23,10 @@ export interface SesiPresensiTampil {
   /** null bila nama tidak dapat dibaca (rules `users` hanya untuk pemilik dan asisten) */
   asisten: string | null;
   status: SessionStatus;
+  /** Sprint 4: batas tepat waktu "HH.mm" WIB; null untuk sesi yang belum dibuka atau sesi lama */
+  batasTepatWaktu: string | null;
+  /** Sprint 4: nominal denda terlambat dari snapshot sesi; null bila belum ada */
+  dendaTerlambat: number | null;
 }
 
 export interface UkuranLokasi {
@@ -37,12 +42,24 @@ export interface CatatanPresensi {
   /** Catatan Sprint 2 tidak punya field lokasi */
   adaBuktiLokasi: boolean;
   distanceMeters: number | null;
+  /** Sprint 4: presensi lama tanpa status dibaca tepat waktu */
+  status: StatusKehadiran;
+  lateMinutes: number;
 }
 
 export type StatusKirim =
   | { tahap: 'diam' }
   | { tahap: 'mengirim' }
-  | { tahap: 'berhasil'; jam: string; distanceMeters: number; radiusMeters: number }
+  | {
+      tahap: 'berhasil';
+      jam: string;
+      distanceMeters: number;
+      radiusMeters: number;
+      status: 'present_on_time' | 'present_late';
+      lateMinutes: number;
+      /** Nominal tagihan yang dibuat bersama presensi terlambat; null bila tepat waktu */
+      denda: number | null;
+    }
   | { tahap: 'gagal'; pesan: string };
 
 export interface PresensiViewModel {
