@@ -88,7 +88,7 @@ function DashboardContent({ onRetry }: { onRetry: () => void }) {
           disabled={offset === 0}
           onPress={() => setOffset(0)}
           style={styles.rangeLabel}>
-          <AssistantText variant="label" style={styles.onHero} accessibilityLiveRegion="polite">
+          <AssistantText variant="label" accessibilityLiveRegion="polite">
             {formatPeriodRange(range, filter)}
           </AssistantText>
         </Pressable>
@@ -204,7 +204,7 @@ function RangeButton({ label, hint, onPress }: { label: string; hint: string; on
   const styles = useThemedStyles(gaya);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={hint} onPress={onPress} style={styles.rangeButton}>
-      <AssistantText variant="sectionHeading" style={styles.onHero}>
+      <AssistantText variant="sectionHeading">
         {label}
       </AssistantText>
     </Pressable>
@@ -301,7 +301,8 @@ const gaya = (theme: Theme) =>
       borderRadius: tokens.radius.pill,
     },
     segmentItemActive: { backgroundColor: theme.colors.surface },
-    segmentText: { color: theme.colors.onHero },
+    // Segmen dan rentang periode sudah di bawah bagian gelap gradien, jadi memakai warna teks biasa.
+    segmentText: { color: theme.colors.textSecondary },
     segmentTextActive: { color: theme.colors.primary },
     rangeRow: {
       flexDirection: 'row',
