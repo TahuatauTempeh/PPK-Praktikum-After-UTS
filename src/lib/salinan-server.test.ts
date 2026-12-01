@@ -10,7 +10,7 @@ import { join } from 'path';
 
 const ROOT = join(__dirname, '..', '..');
 
-describe.each(['geo.ts', 'geo.test.ts', 'attendance-rules.ts', 'attendance-rules.test.ts'])(
+describe.each(['geo.ts', 'geo.test.ts', 'attendance-rules.ts', 'attendance-rules.test.ts', 'lateness.ts', 'lateness.test.ts'])(
   'salinan %s',
   (nama) => {
     it('identik antara src/lib dan functions/src', () => {
