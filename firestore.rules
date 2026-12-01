@@ -29,6 +29,15 @@ service cloud.firestore {
         && (getUserData().role in ['aslab', 'admin'] || getUserData().isAdmin == true);
     }
 
+    // Sprint 4 (Dev 2, BR-06): Asprak hanya mengelola sesi yang memuat UID-nya di
+    // `asprakIds`, atau sesi lama yang ia buat (`assistantId`). Aslab dan Admin boleh semua.
+    function isPenanggungJawabSesi(data) {
+      return isAslab()
+        || (getUserData().role in ['asisten', 'asprak']
+          && (request.auth.uid in data.get('asprakIds', [])
+            || data.get('assistantId', '') == request.auth.uid));
+    }
+
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
     }
@@ -107,22 +116,34 @@ service cloud.firestore {
     // Praktikan hanya bisa read.
     // Sprint 3: dokumen yang berstatus 'open' wajib merujuk laboratorium yang ada.
 
+    // Sprint 4 (Dev 2, D-06): saat dibuka, sesi wajib membawa snapshot kebijakan lab:
+    // `lateAfter` (batas tepat waktu) dan nominal denda dalam rentang yang sah.
+    function snapshotKebijakanSah(data) {
+      return data.get('lateAfter', null) is timestamp
+        && data.get('lateFineAmount', null) is int
+        && data.lateFineAmount >= 1000
+        && data.lateFineAmount <= 500000;
+    }
+
     match /sessions/{sessionId} {
       allow read: if isAuthenticated();
       allow create: if isAsisten()
+        && isPenanggungJawabSesi(request.resource.data)
         && request.resource.data.status == 'scheduled'
         && laboratoryIsActive(request.resource.data.laboratoryId);
       allow update: if isAsisten()
+        && isPenanggungJawabSesi(resource.data)
         && (
           request.resource.data.status == resource.data.status
-          || (resource.data.status == 'scheduled' && request.resource.data.status == 'open')
+          || (resource.data.status == 'scheduled' && request.resource.data.status == 'open'
+            && snapshotKebijakanSah(request.resource.data))
           || (resource.data.status == 'open' && request.resource.data.status == 'closed')
         )
         && (
           request.resource.data.status != 'open'
           || laboratoryIsActive(request.resource.data.laboratoryId)
         );
-      allow delete: if isAsisten();
+      allow delete: if isAsisten() && isPenanggungJawabSesi(resource.data);
     }
 
     // ─── 4a. Laboratories Collection (Dev 1) ────────────────────────────────
@@ -215,7 +236,8 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'sessionId', 'userId', 'userName', 'userNim', 'recordedAt', 'latitude', 'longitude',
           'accuracyMeters', 'distanceMeters', 'radiusMeters', 'laboratoryId',
-          'locationVerifiedAt', 'mocked', 'source'
+          'locationVerifiedAt', 'mocked', 'source',
+          'attendanceStatus', 'lateMinutes', 'gracePeriodMinutes', 'fineId'
         ])
         && d.sessionId is string
         && d.userId == request.auth.uid
@@ -235,14 +257,108 @@ service cloud.firestore {
         && d.laboratoryId == get(sesiPath).data.laboratoryId
         && laboratoryIsActive(d.laboratoryId)
         && d.radiusMeters == get(/databases/$(database)/documents/laboratories/$(d.laboratoryId)).data.radiusMeters
-        && d.distanceMeters is number && d.distanceMeters >= 0 && d.distanceMeters <= d.radiusMeters;
+        && d.distanceMeters is number && d.distanceMeters >= 0 && d.distanceMeters <= d.radiusMeters
+        && (d.get('gracePeriodMinutes', null) == null || d.gracePeriodMinutes is int)
+        && statusKeterlambatanSah(attendanceId, d, get(sesiPath).data);
+    }
+
+    function presensiTepatWaktu(d) {
+      return d.attendanceStatus == 'present_on_time' && d.lateMinutes == 0 && d.fineId == null;
+    }
+
+    // Sprint 4 (Dev 2, BR-07..BR-09): status dinilai terhadap jam server (`request.time`),
+    // bukan jam HP. Terlambat wajib disertai tepat satu tagihan `fines/{attendanceId}` yang
+    // dibuat di transaksi yang sama. Sesi lama tanpa `lateAfter` selalu tepat waktu.
+    function statusKeterlambatanSah(attendanceId, d, sesi) {
+      return (sesi.get('lateAfter', null) == null && presensiTepatWaktu(d))
+        || (sesi.get('lateAfter', null) is timestamp
+          && ((request.time <= sesi.lateAfter && presensiTepatWaktu(d))
+            || (request.time > sesi.lateAfter
+              && d.attendanceStatus == 'present_late'
+              && d.lateMinutes is int && d.lateMinutes >= 1
+              && d.fineId == attendanceId
+              && existsAfter(/databases/$(database)/documents/fines/$(attendanceId)))));
+    }
+
+    // Sprint 4 (Dev 2, BR-11): izin yang diterima asisten dicatat sebagai `excused`,
+    // tanpa lokasi dan tanpa tagihan, dan hanya bila izin itu ikut disetujui di transaksi yang sama.
+    function validExcusedCreate(attendanceId) {
+      let d = request.resource.data;
+      let izin = getAfter(/databases/$(database)/documents/permissionRequests/$(d.permissionId)).data;
+      return isAsisten()
+        && d.keys().hasOnly([
+          'sessionId', 'userId', 'userName', 'userNim', 'attendanceStatus', 'lateMinutes',
+          'fineId', 'source', 'permissionId', 'recordedBy', 'recordedAt'
+        ])
+        && d.sessionId is string
+        && d.userId is string
+        && d.permissionId is string
+        && attendanceId == d.sessionId + '_' + d.userId
+        && d.attendanceStatus == 'excused'
+        && d.lateMinutes == 0
+        && d.fineId == null
+        && d.source == 'permission'
+        && d.recordedBy == request.auth.uid
+        && d.recordedAt == request.time
+        && izin.status == 'approved'
+        && izin.userId == d.userId
+        && izin.sessionId == d.sessionId;
     }
 
     match /attendance/{attendanceId} {
       allow read: if isAuthenticated()
         && (resource.data.userId == request.auth.uid || isAsisten());
-      allow create: if isAuthenticated() && validAttendanceCreate(attendanceId);
-      allow update, delete: if isAsisten();
+      allow create: if isAuthenticated()
+        && (validAttendanceCreate(attendanceId) || validExcusedCreate(attendanceId));
+      // Status kehadiran dan tautan tagihan tidak boleh diubah, termasuk setelah denda dibayar (BR-10).
+      allow update: if isAsisten()
+        && request.resource.data.get('attendanceStatus', null) == resource.data.get('attendanceStatus', null)
+        && request.resource.data.get('fineId', null) == resource.data.get('fineId', null);
+      allow delete: if isAsisten();
+    }
+
+    // ─── 5a. Fines Collection (Sprint 4, Dev 2 membuat; Dev 4 memperbarui via Admin SDK) ──
+    // ID `{sessionId}_{uid}` sama dengan presensi: satu tagihan per kejadian terlambat.
+    // Klien hanya boleh membuat tagihan `unpaid` bersama presensi terlambatnya; status bayar
+    // (`pending`, `success`, `failed`) hanya ditulis backend pembayaran (D-09, BR-13).
+
+    function validFineCreate(fineId) {
+      let d = request.resource.data;
+      let sesi = get(/databases/$(database)/documents/sessions/$(d.sessionId)).data;
+      let presensi = getAfter(/databases/$(database)/documents/attendance/$(fineId)).data;
+      return getUserData().role == 'praktikan'
+        && d.keys().hasOnly([
+          'userId', 'userName', 'userNim', 'sessionId', 'sessionTitle', 'sessionDate', 'classId',
+          'laboratoryId', 'attendanceId', 'lateMinutes', 'amount', 'status', 'latestOrderId',
+          'paidAt', 'createdAt', 'updatedAt'
+        ])
+        && d.sessionId is string
+        && d.userId == request.auth.uid
+        && fineId == d.sessionId + '_' + request.auth.uid
+        && d.attendanceId == fineId
+        && presensi.userId == request.auth.uid
+        && presensi.attendanceStatus == 'present_late'
+        && presensi.fineId == fineId
+        && d.lateMinutes == presensi.lateMinutes
+        && d.amount == sesi.lateFineAmount
+        && d.classId == sesi.classId
+        && d.laboratoryId == sesi.laboratoryId
+        && d.userName is string
+        && d.userNim is string
+        && d.sessionTitle is string
+        && d.sessionDate is string
+        && d.status == 'unpaid'
+        && d.latestOrderId == null
+        && d.paidAt == null
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    match /fines/{fineId} {
+      allow read: if isAuthenticated()
+        && (resource.data.userId == request.auth.uid || isAsisten());
+      allow create: if isAuthenticated() && validFineCreate(fineId);
+      allow update, delete: if false;
     }
 
     // ─── 6. PermissionRequests Collection (Dev 4) ───────────────────────────
@@ -287,6 +403,7 @@ service cloud.firestore {
     //  - sesi harus sudah ditutup
     //  - label AI dari aplikasi hanya bahan pertimbangan asisten (null = tidak terbaca)
     //  - tidak bisa diubah atau dihapus
+    //  - Sprint 4: praktikan yang izin (presensi `excused`) tidak hadir, jadi tidak menulis kesan pesan
 
     match /kesanPesan/{kesanId} {
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAsisten());
@@ -298,6 +415,7 @@ service cloud.firestore {
         && request.resource.data.sessionId is string
         && kesanId == request.resource.data.sessionId + '_' + request.auth.uid
         && exists(/databases/$(database)/documents/attendance/$(kesanId))
+        && get(/databases/$(database)/documents/attendance/$(kesanId)).data.get('attendanceStatus', 'present_on_time') != 'excused'
         && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status == 'closed'
         && request.resource.data.classId is string
         && request.resource.data.userName is string
