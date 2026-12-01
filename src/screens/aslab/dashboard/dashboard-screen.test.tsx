@@ -14,6 +14,7 @@ function mockDates() {
 
 let mockFinesError: string | null = null;
 let mockAttendanceErrors = 0;
+let mockFromCache = false;
 
 function mockEmit<T>(items: () => T[]) {
   return (onData: (items: T[]) => void) => {
@@ -54,6 +55,10 @@ jest.mock('@/lib/attendance-service', () => ({
   },
 }));
 jest.mock('@/lib/dashboard-service', () => ({
+  listenSyncState: (onChange: (fromCache: boolean) => void) => {
+    onChange(mockFromCache);
+    return () => {};
+  },
   listenLabMemberships: mockEmit(() => [
     { laboratoryId: 'lab-a', userId: 'u1', memberRole: 'praktikan', isActive: true },
     { laboratoryId: 'lab-a', userId: 'u2', memberRole: 'praktikan', isActive: true },
@@ -74,6 +79,7 @@ jest.mock('@/lib/dashboard-service', () => ({
 beforeEach(() => {
   mockFinesError = null;
   mockAttendanceErrors = 0;
+  mockFromCache = false;
 });
 
 it('menampilkan KPI, status lab, jadwal, dan keuangan denda lab kelolaan', async () => {
@@ -116,5 +122,16 @@ it('menampilkan error dengan tombol coba lagi yang memasang ulang listener', asy
   await fireEvent.press(screen.getByText('Coba lagi'));
 
   expect(screen.queryByText('Dashboard tidak dapat dimuat')).toBeNull();
+  expect(screen.getByLabelText('Jumlah Lab: 1')).toBeTruthy();
+});
+
+it('menandai data cache saat offline, karena Firestore tidak melempar error', async () => {
+  await render(<AslabDashboardScreen />);
+  expect(screen.queryByText('Offline')).toBeNull();
+
+  mockFromCache = true;
+  await render(<AslabDashboardScreen />);
+  expect(screen.getByText('Offline')).toBeTruthy();
+  expect(screen.getByText('Data mungkin belum terbaru.')).toBeTruthy();
   expect(screen.getByLabelText('Jumlah Lab: 1')).toBeTruthy();
 });

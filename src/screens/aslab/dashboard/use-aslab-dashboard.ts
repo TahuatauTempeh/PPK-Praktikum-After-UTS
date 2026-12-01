@@ -10,7 +10,7 @@ import {
   type DashboardMembership,
   type DashboardSummary,
 } from '@/lib/dashboard-aggregator';
-import { listenDashboardFines, listenLabMemberships } from '@/lib/dashboard-service';
+import { listenDashboardFines, listenLabMemberships, listenSyncState } from '@/lib/dashboard-service';
 import { listenLaboratories } from '@/lib/laboratory-service';
 import { listenAllSessions, type FirestoreSession } from '@/lib/session-actions';
 import type { Course, DashboardPeriodFilter, Laboratory } from '@/types';
@@ -52,6 +52,8 @@ export interface AslabDashboardState {
   error: string | null;
   /** Terpisah agar dashboard tetap tampil saat rules `fines` belum mengizinkan baca. */
   finesError: string | null;
+  /** `true` saat data berasal dari cache (offline) dan mungkin belum terbaru atau kosong. */
+  stale: boolean;
 }
 
 export function useAslabDashboard(filter: DashboardPeriodFilter, offset: number): AslabDashboardState {
@@ -64,6 +66,8 @@ export function useAslabDashboard(filter: DashboardPeriodFilter, offset: number)
   const memberships = useCollection<DashboardMembership>(listenLabMemberships);
   const attendance = useCollection<AttendanceDoc>(listenAllAttendance);
   const fines = useCollection<DashboardFine>(listenDashboardFines);
+  const [stale, setStale] = useState(false);
+  useEffect(() => listenSyncState(setStale), []);
 
   const managedLabs = useMemo(
     () => filterManagedLabs(labs.items ?? [], courses.items ?? [], profile),
@@ -96,5 +100,5 @@ export function useAslabDashboard(filter: DashboardPeriodFilter, offset: number)
     !coreError &&
     [labs, courses, sessions, memberships, attendance].some((source) => source.items === null);
 
-  return { summary, labNames, loading, error: coreError, finesError: fines.error };
+  return { summary, labNames, loading, error: coreError, finesError: fines.error, stale };
 }

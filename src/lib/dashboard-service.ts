@@ -59,6 +59,20 @@ export function listenLabMemberships(
   );
 }
 
+/**
+ * Status sinkron: `true` saat data belum dikonfirmasi server (offline atau cache).
+ * Firestore tidak memanggil `onError` ketika offline, jadi status ini dibaca dari metadata.
+ * shortcut: memantau satu koleksi sebagai wakil koneksi bersama; pantau per koleksi bila perlu.
+ */
+export function listenSyncState(onChange: (fromCache: boolean) => void): () => void {
+  return onSnapshot(
+    collection(getDb(), COLLECTIONS.laboratories),
+    { includeMetadataChanges: true },
+    (snapshot) => onChange(snapshot.metadata.fromCache),
+    () => undefined
+  );
+}
+
 /** Semua tagihan denda; agregator menyaring lab kelolaan dan periode. */
 export function listenDashboardFines(
   onData: (items: DashboardFine[]) => void,

@@ -41,7 +41,7 @@ function DashboardContent({ onRetry }: { onRetry: () => void }) {
   const { profile } = useAuth();
   const [filter, setFilter] = useState<DashboardPeriodFilter>('day');
   const [offset, setOffset] = useState(0);
-  const { summary, labNames, loading, error, finesError } = useAslabDashboard(filter, offset);
+  const { summary, labNames, loading, error, finesError, stale } = useAslabDashboard(filter, offset);
 
   if (loading) return <LoadingState message="Memuat dashboard..." />;
   if (error) return <ErrorState title="Dashboard tidak dapat dimuat" message={error} onRetry={onRetry} />;
@@ -94,6 +94,15 @@ function DashboardContent({ onRetry }: { onRetry: () => void }) {
         </Pressable>
         <RangeButton label="›" hint="Periode berikutnya" onPress={() => setOffset((v) => v + 1)} />
       </View>
+
+      {stale ? (
+        <View style={styles.offlineNotice} accessibilityLiveRegion="polite">
+          <StatusBadge label="Offline" tone="error" />
+          <AssistantText variant="caption" tone="secondary" style={styles.rowTitle}>
+            Data mungkin belum terbaru.
+          </AssistantText>
+        </View>
+      ) : null}
 
       <View style={styles.kpiGrid}>
         <Kpi label="Jumlah Lab" value={String(kpi.labCount)} />
@@ -343,4 +352,13 @@ const gaya = (theme: Theme) =>
     },
     rowHead: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
     rowTitle: { flex: 1 },
+    offlineNotice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: tokens.spacing.sm,
+      marginTop: tokens.spacing.sm,
+      padding: tokens.spacing.base,
+      borderRadius: tokens.radius.block,
+      backgroundColor: theme.colors.surface,
+    },
   });
