@@ -7,7 +7,8 @@ import {
 } from '../helpers';
 
 test('asisten menyiapkan lab dan siklus sesi', { tag: '@critical' }, async ({ page }) => {
-  await loginAs(page, 'asisten@test.local');
+  // Tambah lab hanya boleh Aslab/Admin (BR-01), jadi alur ini memakai akun admin.
+  await loginAs(page, 'admin@test.local');
   await waitForAsistenHome(page);
 
   await page.goto('/asisten/lab/baru');
