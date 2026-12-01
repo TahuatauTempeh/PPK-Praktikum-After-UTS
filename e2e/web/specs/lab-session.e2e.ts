@@ -4,6 +4,7 @@ import {
   getLabByName,
   getSessionByTitle,
   loginAs,
+  logout,
   waitForAsistenHome,
 } from '../helpers';
 
@@ -26,6 +27,11 @@ test('asisten menyiapkan lab dan siklus sesi', { tag: '@critical' }, async ({ pa
 
   await page.goto('/aslab/lab');
   await expect(page.getByText('Lab Critical')).toBeVisible();
+
+  // Sesi dibuat oleh asisten pemilik kelas (admin tidak punya kelas, tombol tambah nonaktif).
+  await logout(page);
+  await loginAs(page, 'asisten@test.local');
+  await waitForAsistenHome(page);
 
   await page.goto('/asisten/atur-sesi');
   await page.getByTestId('sesi-tambah').click();
