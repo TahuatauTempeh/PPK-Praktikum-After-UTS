@@ -27,9 +27,8 @@ import { logActionInBatch } from '@/lib/firebase/audit';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
 import { resolveLabPolicy } from '@/lib/laboratory-policy';
-import { batasTepatWaktu, waktuMulaiSesi } from '@/lib/lateness';
-import { toDateInputValue } from '@/lib/praktikum-helpers';
-import type { SessionStatus, TimestampValue, UserRole } from '@/types';
+import { batasTepatWaktu, tanggalSesi, waktuMulaiSesi } from '@/lib/lateness';
+import type { SessionStatus, UserRole } from '@/types';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -62,12 +61,6 @@ export interface FirestoreSession {
 export interface ActionResult {
   success: boolean;
   message: string;
-}
-
-/** Tanggal sesi `YYYY-MM-DD` (WIB); dokumen lama berisi Timestamp ikut dinormalkan. */
-export function tanggalSesi(value: unknown): string {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  return toDateInputValue(value as TimestampValue | null | undefined);
 }
 
 /** Identitas pemanggil untuk guard Asprak di aplikasi. Rules tetap penegak utamanya. */

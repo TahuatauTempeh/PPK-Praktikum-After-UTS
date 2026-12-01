@@ -37,6 +37,21 @@ export function waktuMulaiSesi(date: string, startTime: string): Date | null {
   return wib === date ? hasil : null;
 }
 
+/**
+ * Tanggal sesi `YYYY-MM-DD` (WIB). Sesi disimpan sebagai string; dokumen lama yang berisi
+ * Timestamp atau Date dikonversi dengan offset +7 jam, tanpa `Intl`. String kosong bila tidak sah.
+ */
+export function tanggalSesi(value: unknown): string {
+  if (typeof value === 'string') return POLA_TANGGAL.test(value) ? value : '';
+  let waktu: Date | null = null;
+  if (value instanceof Date) waktu = value;
+  else if (value && typeof (value as { toDate?: unknown }).toDate === 'function') {
+    waktu = (value as { toDate(): Date }).toDate();
+  }
+  if (!waktu || Number.isNaN(waktu.getTime())) return '';
+  return new Date(waktu.getTime() + 7 * 60 * MENIT_MS).toISOString().slice(0, 10);
+}
+
 /** Batas tepat waktu: waktu mulai ditambah grace period dalam menit. */
 export function batasTepatWaktu(sessionStartAt: Date, gracePeriodMinutes: number): Date {
   return new Date(sessionStartAt.getTime() + gracePeriodMinutes * MENIT_MS);

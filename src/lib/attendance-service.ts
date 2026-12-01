@@ -36,6 +36,14 @@ export interface AttendanceDoc {
   laboratoryId?: string;
   mocked?: boolean;
   source?: string;
+  // Sprint 4 (Dev 2). Presensi Sprint 3 tidak punya field ini dan dibaca tepat waktu.
+  attendanceStatus?: 'present_on_time' | 'present_late' | 'excused';
+  lateMinutes?: number;
+  gracePeriodMinutes?: number | null;
+  /** ID tagihan `fines/{sessionId}_{uid}` bila terlambat; null bila tidak ada denda. */
+  fineId?: string | null;
+  /** Diisi untuk izin yang disetujui (`source: 'permission'`). */
+  permissionId?: string;
 }
 
 // ─── Sprint 3: presensi berbasis lokasi lewat callable ───────────────────────
@@ -58,6 +66,10 @@ interface SubmitAttendanceResponse {
   radiusMeters: number;
   laboratoryId: string;
   laboratoryName: string;
+  attendanceStatus?: 'present_on_time' | 'present_late';
+  lateMinutes?: number;
+  fineId?: string | null;
+  fineAmount?: number | null;
 }
 
 /**
@@ -99,11 +111,18 @@ export async function submitAttendanceViaCallable(
       accuracyMeters: position.accuracyMeters,
       mocked: position.mocked,
     });
+    const terlambat = data.attendanceStatus === 'present_late';
     return {
       ok: true,
       recordedAt: data.recordedAt,
       distanceMeters: data.distanceMeters,
       radiusMeters: data.radiusMeters,
+      attendanceStatus: terlambat ? 'present_late' : 'present_on_time',
+      lateMinutes: terlambat ? (data.lateMinutes ?? 0) : 0,
+      fine:
+        terlambat && data.fineId && typeof data.fineAmount === 'number'
+          ? { id: data.fineId, amount: data.fineAmount }
+          : null,
     };
   } catch (error) {
     return hasilGagalDariGalat(error);

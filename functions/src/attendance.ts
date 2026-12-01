@@ -16,6 +16,10 @@ import {
   type SesiPresensi,
 } from './attendance-rules';
 import { haversineMeters, isValidLatitude, isValidLongitude } from './geo';
+import { evaluasiTerhadapBatas, tanggalSesi } from './lateness';
+
+/** Sama dengan DEFAULT_LATE_FINE_AMOUNT di `src/types` (PRD Sprint 4 A-04). */
+const DENDA_BAWAAN = 10_000;
 
 const REGION = 'asia-southeast2';
 
@@ -34,6 +38,11 @@ export interface SubmitAttendanceResponse {
   radiusMeters: number;
   laboratoryId: string;
   laboratoryName: string;
+  /** Sprint 4: hasil evaluasi grace period terhadap `lateAfter` sesi. */
+  attendanceStatus: 'present_on_time' | 'present_late';
+  lateMinutes: number;
+  fineId: string | null;
+  fineAmount: number | null;
 }
 
 /** Kode HTTP dan pesan per kode domain (SRS 9.2); klien membaca kode dari `details.code` */
@@ -154,6 +163,14 @@ export async function handleSubmitAttendance(
         throw tolak(code, detail);
       }
 
+      // Sesi lama tanpa `lateAfter` (dibuka sebelum Sprint 4) selalu tepat waktu.
+      const batas = dataSesi?.lateAfter instanceof Timestamp ? dataSesi.lateAfter.toDate() : null;
+      const telat = batas
+        ? evaluasiTerhadapBatas(batas, now)
+        : { status: 'present_on_time' as const, lateMinutes: 0, isLate: false };
+      const fineId = telat.isLate ? attendanceId : null;
+      const amount = typeof dataSesi?.lateFineAmount === 'number' ? dataSesi.lateFineAmount : DENDA_BAWAAN;
+
       const waktu = Timestamp.fromDate(now);
       const presensi = {
         sessionId: input.sessionId,
@@ -170,6 +187,10 @@ export async function handleSubmitAttendance(
         locationVerifiedAt: waktu,
         mocked: input.mocked,
         source: 'location',
+        attendanceStatus: telat.status,
+        lateMinutes: telat.lateMinutes,
+        gracePeriodMinutes: typeof dataSesi?.gracePeriodMinutes === 'number' ? dataSesi.gracePeriodMinutes : null,
+        fineId,
       };
 
       // `create` menolak dokumen yang sudah ada, jadi dua permintaan bersamaan tidak menghasilkan dua presensi.
@@ -185,6 +206,38 @@ export async function handleSubmitAttendance(
         timestamp: FieldValue.serverTimestamp(),
       });
 
+      // Satu tagihan per kejadian terlambat: ID sama dengan presensi, dan `create` menolak duplikat.
+      if (fineId) {
+        tx.create(db.collection('fines').doc(fineId), {
+          userId: uid,
+          userName: teks(profil.name),
+          userNim: teks(profil.nim),
+          sessionId: input.sessionId,
+          sessionTitle: teks(dataSesi?.title),
+          sessionDate: tanggalSesi(dataSesi?.date),
+          classId,
+          laboratoryId,
+          attendanceId,
+          lateMinutes: telat.lateMinutes,
+          amount,
+          status: 'unpaid',
+          latestOrderId: null,
+          paidAt: null,
+          createdAt: waktu,
+          updatedAt: waktu,
+        });
+        tx.create(db.collection('auditLogs').doc(), {
+          action: 'CREATE_FINE',
+          collection: 'fines',
+          docId: fineId,
+          actorUid: uid,
+          actorRole: 'praktikan',
+          before: null,
+          after: { amount, lateMinutes: telat.lateMinutes, attendanceId },
+          timestamp: FieldValue.serverTimestamp(),
+        });
+      }
+
       return {
         attendanceId,
         recordedAt: now.toISOString(),
@@ -192,6 +245,10 @@ export async function handleSubmitAttendance(
         radiusMeters: hasil.radiusMeters,
         laboratoryId,
         laboratoryName: teks(dataLab?.name),
+        attendanceStatus: telat.status,
+        lateMinutes: telat.lateMinutes,
+        fineId,
+        fineAmount: fineId ? amount : null,
       };
     });
   } catch (error) {

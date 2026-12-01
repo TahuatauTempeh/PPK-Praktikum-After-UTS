@@ -1,4 +1,4 @@
-import type { Firestore } from 'firebase-admin/firestore';
+import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 
 import { bacaInput, handleSubmitAttendance } from './attendance';
@@ -83,6 +83,53 @@ async function tolakan(db: FakeDb, data: unknown = INPUT) {
 }
 
 describe('handleSubmitAttendance', () => {
+  function sesiDenganBatas(lateAfterIso: string) {
+    return {
+      sessions: {
+        s1: {
+          status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+          gracePeriodMinutes: 10, lateFineAmount: 15_000, lateAfter: Timestamp.fromDate(new Date(lateAfterIso)),
+        },
+      },
+    };
+  }
+
+  it('presensi sebelum lateAfter tepat waktu tanpa tagihan', async () => {
+    const db = new FakeDb(seed(sesiDenganBatas('2026-11-23T01:10:00.000Z')));
+
+    const hasil = await handleSubmitAttendance(db.asFirestore(), UID, INPUT, NOW);
+
+    expect(hasil).toMatchObject({ attendanceStatus: 'present_on_time', lateMinutes: 0, fineId: null });
+    expect(db.writes.map((w) => w.collection)).toEqual(['attendance', 'auditLogs']);
+  });
+
+  it('presensi setelah lateAfter terlambat dan membuat satu tagihan nominal tetap', async () => {
+    const db = new FakeDb(seed(sesiDenganBatas('2026-11-23T01:00:00.000Z')));
+
+    const hasil = await handleSubmitAttendance(db.asFirestore(), UID, INPUT, NOW);
+
+    expect(hasil).toMatchObject({
+      attendanceStatus: 'present_late',
+      lateMinutes: 7,
+      fineId: `s1_${UID}`,
+      fineAmount: 15_000,
+    });
+    expect(db.writes.map((w) => w.collection)).toEqual(['attendance', 'auditLogs', 'fines', 'auditLogs']);
+    expect(db.writes[0].data).toMatchObject({ attendanceStatus: 'present_late', fineId: `s1_${UID}` });
+    expect(db.writes[2]).toMatchObject({
+      id: `s1_${UID}`,
+      data: {
+        userId: UID,
+        sessionId: 's1',
+        attendanceId: `s1_${UID}`,
+        sessionDate: '2026-11-23',
+        amount: 15_000,
+        lateMinutes: 7,
+        status: 'unpaid',
+      },
+    });
+  });
+
   it('mencatat presensi dengan bukti lokasi dan audit log dalam satu transaksi', async () => {
     const db = new FakeDb(seed());
 
@@ -95,6 +142,10 @@ describe('handleSubmitAttendance', () => {
       radiusMeters: 100,
       laboratoryId: 'lab-a',
       laboratoryName: 'Lab A201',
+      attendanceStatus: 'present_on_time',
+      lateMinutes: 0,
+      fineId: null,
+      fineAmount: null,
     });
     expect(db.writes.map((w) => w.collection)).toEqual(['attendance', 'auditLogs']);
 

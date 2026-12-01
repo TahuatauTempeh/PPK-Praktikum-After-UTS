@@ -18,6 +18,7 @@ jest.mock('@/lib/firebase/firestore', () => ({
   COLLECTIONS: {
     attendance: 'attendance',
     auditLogs: 'auditLogs',
+    fines: 'fines',
     laboratories: 'laboratories',
     sessions: 'sessions',
   },
@@ -59,7 +60,15 @@ function siapkan(ubah: Record<string, Data | undefined> = {}) {
   })) as never);
 }
 
+/** Jam perangkat dibuat sama dengan recordedAt server di mock, supaya selisih jam server 0. */
+const SEKARANG = new Date('2026-11-23T01:07:00.000Z').getTime();
+
+function ts(iso: string) {
+  return { toDate: () => new Date(iso) };
+}
+
 beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(SEKARANG);
   jest.mocked(getEnrollmentsByUser).mockResolvedValue([
     { id: 'c1_u1', classId: 'c1', userId: 'u1', userName: 'Bunga', enrolledAt: '' },
   ]);
@@ -74,6 +83,9 @@ describe('submitAttendanceViaTransaction', () => {
       recordedAt: '2026-11-23T01:07:00.000Z',
       distanceMeters: 0,
       radiusMeters: 100,
+      attendanceStatus: 'present_on_time',
+      lateMinutes: 0,
+      fine: null,
     });
 
     expect(ditulis.map((w) => w.path)).toEqual(['attendance/s1_u1', 'auditLogs/auto']);
@@ -92,6 +104,11 @@ describe('submitAttendanceViaTransaction', () => {
       locationVerifiedAt: 'SERVER_TS',
       mocked: false,
       source: 'location',
+      // Sesi lama tanpa lateAfter selalu tepat waktu.
+      attendanceStatus: 'present_on_time',
+      lateMinutes: 0,
+      gracePeriodMinutes: null,
+      fineId: null,
     });
     expect(ditulis[1].data).toMatchObject({
       action: 'SUBMIT_ATTENDANCE',
@@ -100,6 +117,107 @@ describe('submitAttendanceViaTransaction', () => {
       actorRole: 'praktikan',
       timestamp: 'SERVER_TS',
     });
+  });
+
+  it('presensi sebelum lateAfter tepat waktu dan tanpa tagihan', async () => {
+    siapkan({
+      'sessions/s1': {
+        status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+        gracePeriodMinutes: 10, lateFineAmount: 15_000, lateAfter: ts('2026-11-23T01:10:00.000Z'),
+      },
+    });
+
+    await expect(submitAttendanceViaTransaction('s1', POSISI, PROFIL)).resolves.toMatchObject({
+      ok: true,
+      attendanceStatus: 'present_on_time',
+      lateMinutes: 0,
+      fine: null,
+    });
+    expect(ditulis.map((w) => w.path)).toEqual(['attendance/s1_u1', 'auditLogs/auto']);
+    expect(ditulis[0].data).toMatchObject({ attendanceStatus: 'present_on_time', gracePeriodMinutes: 10, fineId: null });
+  });
+
+  it('presensi setelah lateAfter terlambat dan membuat tepat satu tagihan nominal tetap', async () => {
+    siapkan({
+      'sessions/s1': {
+        status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+        gracePeriodMinutes: 10, lateFineAmount: 15_000, lateAfter: ts('2026-11-23T01:00:00.000Z'),
+      },
+    });
+
+    await expect(submitAttendanceViaTransaction('s1', POSISI, PROFIL)).resolves.toMatchObject({
+      ok: true,
+      attendanceStatus: 'present_late',
+      lateMinutes: 7,
+      fine: { id: 's1_u1', amount: 15_000 },
+    });
+    expect(ditulis.map((w) => w.path)).toEqual([
+      'attendance/s1_u1',
+      'auditLogs/auto',
+      'fines/s1_u1',
+      'auditLogs/auto',
+    ]);
+    expect(ditulis[0].data).toMatchObject({ attendanceStatus: 'present_late', lateMinutes: 7, fineId: 's1_u1' });
+    expect(ditulis[2].data).toEqual({
+      userId: 'u1',
+      userName: 'Bunga Maharani',
+      userNim: '24060123',
+      sessionId: 's1',
+      sessionTitle: 'Normalisasi',
+      sessionDate: '2026-11-23',
+      classId: 'c1',
+      laboratoryId: 'lab-a',
+      attendanceId: 's1_u1',
+      lateMinutes: 7,
+      amount: 15_000,
+      status: 'unpaid',
+      latestOrderId: null,
+      paidAt: null,
+      createdAt: 'SERVER_TS',
+      updatedAt: 'SERVER_TS',
+    });
+    expect(ditulis[3].data).toMatchObject({ action: 'CREATE_FINE', docId: 's1_u1', actorUid: 'u1' });
+  });
+
+  it('mengulang sekali dengan status sebaliknya bila rules menolak tepat di garis batas', async () => {
+    siapkan({
+      'sessions/s1': {
+        status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+        gracePeriodMinutes: 10, lateFineAmount: 10_000, lateAfter: ts('2026-11-23T01:06:30.000Z'),
+      },
+    });
+    const normal = jest.mocked(runTransaction).getMockImplementation()!;
+    jest.mocked(runTransaction).mockImplementationOnce((async (dbArg: never, fn: never) => {
+      await normal(dbArg, fn);
+      ditulis = [];
+      throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+    }) as never);
+
+    await expect(submitAttendanceViaTransaction('s1', POSISI, PROFIL)).resolves.toMatchObject({
+      ok: true,
+      attendanceStatus: 'present_on_time',
+      fine: null,
+    });
+    expect(runTransaction).toHaveBeenCalledTimes(2);
+    expect(ditulis.map((w) => w.path)).toEqual(['attendance/s1_u1', 'auditLogs/auto']);
+  });
+
+  it('tidak mengulang bila penolakan rules jauh dari garis batas', async () => {
+    siapkan({
+      'sessions/s1': {
+        status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+        gracePeriodMinutes: 10, lateFineAmount: 10_000, lateAfter: ts('2026-11-23T00:30:00.000Z'),
+      },
+    });
+    const normal = jest.mocked(runTransaction).getMockImplementation()!;
+    jest.mocked(runTransaction).mockImplementationOnce((async (dbArg: never, fn: never) => {
+      await normal(dbArg, fn);
+      ditulis = [];
+      throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+    }) as never);
+
+    await expect(submitAttendanceViaTransaction('s1', POSISI, PROFIL)).resolves.toMatchObject({ ok: false });
+    expect(runTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('tetap mencatat saat rules menolak get dokumen presensi yang belum ada', async () => {

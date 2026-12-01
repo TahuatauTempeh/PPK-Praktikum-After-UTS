@@ -267,6 +267,11 @@ export type AttendanceSubmitResult =
   recordedAt: string;
   distanceMeters: number;
   radiusMeters: number;
+  /** Sprint 4 (Dev 2): hasil evaluasi grace period. Tidak ada berarti tepat waktu. */
+  attendanceStatus?: 'present_on_time' | 'present_late';
+  lateMinutes?: number;
+  /** Tagihan denda yang dibuat bersama presensi terlambat; null bila tepat waktu. */
+  fine?: { id: string; amount: number } | null;
 }
     | {
   ok: false;

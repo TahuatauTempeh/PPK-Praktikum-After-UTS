@@ -3,8 +3,27 @@ import {
   evaluasiTerhadapBatas,
   evaluateAttendanceLateness,
   statusPresensi,
+  tanggalSesi,
   waktuMulaiSesi,
 } from './lateness';
+
+describe('tanggalSesi', () => {
+  it('string YYYY-MM-DD dipakai apa adanya', () => {
+    expect(tanggalSesi('2026-12-01')).toBe('2026-12-01');
+  });
+
+  it('Timestamp lama dibaca sebagai tanggal WIB', () => {
+    // 30 Nov 20.00 UTC = 1 Des 03.00 WIB
+    const ts = { toDate: () => new Date('2026-11-30T20:00:00.000Z') };
+    expect(tanggalSesi(ts)).toBe('2026-12-01');
+  });
+
+  it('nilai tidak sah menjadi string kosong', () => {
+    expect(tanggalSesi('1 Desember')).toBe('');
+    expect(tanggalSesi(undefined)).toBe('');
+    expect(tanggalSesi(new Date(NaN))).toBe('');
+  });
+});
 
 describe('waktuMulaiSesi', () => {
   it('membaca tanggal dan jam sebagai WIB', () => {
