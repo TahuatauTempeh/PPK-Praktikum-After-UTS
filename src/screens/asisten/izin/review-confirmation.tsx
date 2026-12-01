@@ -39,7 +39,7 @@ export function ReviewConfirmation({ decision, name, sessionName, note, onCancel
             </AssistantText>
             <AssistantText tone="secondary">
               {approve
-                ? `${name} tercatat izin untuk sesi ini. Keputusan tidak bisa diubah setelah disimpan.`
+                ? `${name} tercatat izin (tidak hadir, bebas denda) untuk sesi ini. Keputusan tidak bisa diubah setelah disimpan.`
                 : `Izin ${name} ditolak. Keputusan tidak bisa diubah setelah disimpan.`}
             </AssistantText>
           </View>

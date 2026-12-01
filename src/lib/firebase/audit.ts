@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   serverTimestamp,
+  type Transaction,
   type WriteBatch,
 } from 'firebase/firestore';
 
@@ -102,4 +103,19 @@ export function logActionInBatch(
   if (!payload) return;
 
   batch.set(doc(collection(getDb(), COLLECTIONS.auditLogs)), payload);
+}
+
+/** Sama dengan `logActionInBatch`, untuk tulisan di dalam `runTransaction`. */
+export function logActionInTransaction(
+  tx: Transaction,
+  action: string,
+  collectionName: string,
+  docId: string,
+  before: unknown | null,
+  after: unknown | null,
+): void {
+  const payload = buildAuditPayload(action, collectionName, docId, before, after);
+  if (!payload) return;
+
+  tx.set(doc(collection(getDb(), COLLECTIONS.auditLogs)), payload);
 }

@@ -1,9 +1,17 @@
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
-import { Timestamp, collection, doc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore';
+import {
+  Timestamp,
+  collection,
+  doc,
+  getDocs,
+  runTransaction,
+  serverTimestamp,
+  writeBatch,
+} from 'firebase/firestore';
 
-import { logActionInBatch } from '@/lib/firebase/audit';
+import { logActionInBatch, logActionInTransaction } from '@/lib/firebase/audit';
 
-import { ajukanIzin, pesanGalatIzin, toPermissionRequest } from './permission-service';
+import { ajukanIzin, pesanGalatIzin, tinjauIzin, toPermissionRequest } from './permission-service';
 
 jest.mock('firebase/firestore', () => {
   class MockTimestamp {
@@ -31,6 +39,7 @@ jest.mock('firebase/firestore', () => {
     limit: jest.fn(),
     onSnapshot: jest.fn(),
     query: jest.fn(),
+    runTransaction: jest.fn(),
     serverTimestamp: jest.fn(),
     where: jest.fn(),
     writeBatch: jest.fn(),
@@ -39,11 +48,12 @@ jest.mock('firebase/firestore', () => {
 
 jest.mock('@/lib/firebase/audit', () => ({
   logActionInBatch: jest.fn(),
+  logActionInTransaction: jest.fn(),
 }));
 
 jest.mock('@/lib/firebase/firestore', () => ({
   getDb: jest.fn(() => ({})),
-  COLLECTIONS: { permissionRequests: 'permissionRequests' },
+  COLLECTIONS: { permissionRequests: 'permissionRequests', attendance: 'attendance', users: 'users' },
 }));
 
 jest.mock('@/lib/firebase/errors', () => ({
@@ -249,5 +259,120 @@ describe('ajukanIzin', () => {
     ).rejects.toMatchObject({ code: 'izin/duplikat' });
 
     expect(writeBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('tinjauIzin', () => {
+  type Data = Record<string, unknown>;
+  let db: Record<string, Data | undefined>;
+  let ditulis: { jenis: 'set' | 'update'; path: string; data: Data }[];
+
+  function siapkan(ubah: Record<string, Data | undefined> = {}) {
+    db = {
+      'permissionRequests/izin-1': {
+        sessionId: 's1',
+        userId: 'p3',
+        userName: 'Citra',
+        reason: 'Sakit demam sejak pagi.',
+        status: 'pending',
+      },
+      'users/p3': { nim: '24060333' },
+      ...ubah,
+    };
+    ditulis = [];
+    jest.mocked(serverTimestamp).mockReturnValue('SERVER_TS' as never);
+    jest.mocked(doc).mockImplementation(((_db: unknown, nama: string, id: string) => ({ path: `${nama}/${id}` })) as never);
+    jest.mocked(runTransaction).mockImplementation((async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      const pending: typeof ditulis = [];
+      const tx = {
+        get: async (ref: { path: string }) => ({
+          id: ref.path.split('/')[1],
+          exists: () => db[ref.path] !== undefined,
+          data: () => db[ref.path],
+          metadata: { hasPendingWrites: false },
+        }),
+        set: (ref: { path: string }, data: Data) => pending.push({ jenis: 'set', path: ref.path, data }),
+        update: (ref: { path: string }, data: Data) => pending.push({ jenis: 'update', path: ref.path, data }),
+      };
+      const hasil = await fn(tx);
+      ditulis.push(...pending);
+      return hasil;
+    }) as never);
+  }
+
+  it('izin diterima mencatat presensi excused tanpa denda dalam transaksi yang sama', async () => {
+    siapkan();
+
+    await tinjauIzin({ id: 'izin-1', keputusan: 'approved', catatan: ' Semoga lekas sembuh ', reviewerId: 'a1' });
+
+    expect(ditulis).toEqual([
+      {
+        jenis: 'update',
+        path: 'permissionRequests/izin-1',
+        data: { status: 'approved', reviewedBy: 'a1', reviewNote: 'Semoga lekas sembuh', reviewedAt: 'SERVER_TS' },
+      },
+      {
+        jenis: 'set',
+        path: 'attendance/s1_p3',
+        data: {
+          sessionId: 's1',
+          userId: 'p3',
+          userName: 'Citra',
+          userNim: '24060333',
+          attendanceStatus: 'excused',
+          lateMinutes: 0,
+          fineId: null,
+          source: 'permission',
+          permissionId: 'izin-1',
+          recordedBy: 'a1',
+          recordedAt: 'SERVER_TS',
+        },
+      },
+    ]);
+    expect(ditulis.some((w) => w.path.startsWith('fines/'))).toBe(false);
+    expect(jest.mocked(logActionInTransaction).mock.calls.map((c) => c[1])).toEqual([
+      'UPDATE',
+      'EXCUSE_ATTENDANCE',
+    ]);
+  });
+
+  it('izin ditolak tidak membuat presensi', async () => {
+    siapkan();
+
+    await tinjauIzin({ id: 'izin-1', keputusan: 'rejected', catatan: '', reviewerId: 'a1' });
+
+    expect(ditulis.map((w) => w.path)).toEqual(['permissionRequests/izin-1']);
+    expect(ditulis[0].data).toMatchObject({ status: 'rejected', reviewNote: null });
+  });
+
+  it('menolak menerima izin bila praktikan sudah presensi', async () => {
+    siapkan({ 'attendance/s1_p3': { userId: 'p3', attendanceStatus: 'present_late' } });
+
+    await expect(
+      tinjauIzin({ id: 'izin-1', keputusan: 'approved', catatan: '', reviewerId: 'a1' })
+    ).rejects.toMatchObject({ code: 'izin/sudah-presensi' });
+    expect(ditulis).toHaveLength(0);
+    expect(pesanGalatIzin({ code: 'izin/sudah-presensi' })).toBe(
+      'Praktikan sudah presensi di sesi ini, jadi izin tidak bisa diterima.'
+    );
+  });
+
+  it('menolak izin yang sudah ditinjau', async () => {
+    siapkan({
+      'permissionRequests/izin-1': { sessionId: 's1', userId: 'p3', userName: 'Citra', reason: 'x', status: 'approved' },
+    });
+
+    await expect(
+      tinjauIzin({ id: 'izin-1', keputusan: 'approved', catatan: '', reviewerId: 'a1' })
+    ).rejects.toMatchObject({ code: 'izin/sudah-ditinjau' });
+    expect(ditulis).toHaveLength(0);
+  });
+
+  it('menolak izin yang tidak ada', async () => {
+    siapkan({ 'permissionRequests/izin-1': undefined });
+
+    await expect(
+      tinjauIzin({ id: 'izin-1', keputusan: 'rejected', catatan: '', reviewerId: 'a1' })
+    ).rejects.toMatchObject({ code: 'izin/tidak-ada' });
   });
 });
