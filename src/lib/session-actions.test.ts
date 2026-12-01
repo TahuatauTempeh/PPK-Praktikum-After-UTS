@@ -1,19 +1,26 @@
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
-import { getDoc, updateDoc } from 'firebase/firestore';
+import { getDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 
-import { logAction } from '@/lib/firebase/audit';
+import { logActionInBatch } from '@/lib/firebase/audit';
 
-import { closeSession, openSession } from './session-actions';
+import {
+  bolehKelolaSesi,
+  closeSession,
+  listenSessionsByAsprak,
+  openSession,
+  type FirestoreSession,
+} from './session-actions';
 
 jest.mock('firebase/firestore', () => ({
+  Timestamp: { fromDate: jest.fn((date: Date) => ({ ts: date.toISOString() })) },
   doc: jest.fn((_db: unknown, collectionName: string, id: string) => ({ collectionName, id })),
   getDoc: jest.fn(),
-  updateDoc: jest.fn(),
+  writeBatch: jest.fn(),
   serverTimestamp: jest.fn(() => 'SERVER_TS'),
   onSnapshot: jest.fn(),
   collection: jest.fn(),
-  query: jest.fn(),
-  where: jest.fn(),
+  query: jest.fn((...args: unknown[]) => args),
+  where: jest.fn((...args: unknown[]) => args),
   orderBy: jest.fn(),
 }));
 
@@ -23,26 +30,46 @@ jest.mock('@/lib/firebase/firestore', () => ({
 }));
 
 jest.mock('@/lib/firebase/audit', () => ({
-  logAction: jest.fn(),
+  logActionInBatch: jest.fn(),
 }));
 
 const getDocMock = jest.mocked(getDoc);
-const updateDocMock = jest.mocked(updateDoc);
-const logActionMock = jest.mocked(logAction);
+const logActionMock = jest.mocked(logActionInBatch);
+const batch = { update: jest.fn(), commit: jest.fn().mockResolvedValue(undefined) };
+const updateDocMock = batch.update;
 
-function sessionSnapshot(status: string, laboratoryId?: string): DocumentSnapshot<DocumentData> {
+beforeEach(() => {
+  getDocMock.mockReset();
+  jest.mocked(writeBatch).mockReturnValue(batch as never);
+});
+
+function sessionSnapshot(
+  status: string,
+  laboratoryId?: string,
+  extra: Record<string, unknown> = {}
+): DocumentSnapshot<DocumentData> {
   return {
     exists: () => true,
     id: 's1',
-    data: () => ({ status, ...(laboratoryId === undefined ? {} : { laboratoryId }) }),
+    data: () => ({
+      status,
+      date: '2026-12-01',
+      startTime: '08:00',
+      assistantId: 'asprak-1',
+      ...(laboratoryId === undefined ? {} : { laboratoryId }),
+      ...extra,
+    }),
   } as unknown as DocumentSnapshot<DocumentData>;
 }
 
-function laboratorySnapshot(isActive: boolean): DocumentSnapshot<DocumentData> {
+function laboratorySnapshot(
+  isActive: boolean,
+  policy: Record<string, unknown> = {}
+): DocumentSnapshot<DocumentData> {
   return {
     exists: () => true,
     id: 'lab-a',
-    data: () => ({ isActive }),
+    data: () => ({ isActive, ...policy }),
   } as unknown as DocumentSnapshot<DocumentData>;
 }
 
@@ -117,26 +144,117 @@ describe('openSession', () => {
     expect(updateDocMock).not.toHaveBeenCalled();
   });
 
-  it('mengubah scheduled menjadi open dan menulis audit log', async () => {
+  it('mengubah scheduled menjadi open, menyalin kebijakan lab, dan menulis audit di batch yang sama', async () => {
     getDocMock
       .mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a'))
-      .mockResolvedValueOnce(laboratorySnapshot(true));
+      .mockResolvedValueOnce(laboratorySnapshot(true, { gracePeriodMinutes: 10, lateFineAmount: 15_000 }));
 
     await expect(openSession('s1')).resolves.toEqual({
       success: true,
       message: 'Sesi berhasil dibuka.',
     });
+    // 08.00 WIB + 10 menit = 01.10 UTC
     expect(updateDocMock).toHaveBeenCalledWith(
         { collectionName: 'sessions', id: 's1' },
-        { status: 'open', openedAt: 'SERVER_TS' }
+        {
+          status: 'open',
+          openedAt: 'SERVER_TS',
+          gracePeriodMinutes: 10,
+          lateFineAmount: 15_000,
+          lateAfter: { ts: '2026-12-01T01:10:00.000Z' },
+        }
     );
     expect(logActionMock).toHaveBeenCalledWith(
+        batch,
         'OPEN_SESSION',
         'sessions',
         's1',
         { status: 'scheduled' },
-        { status: 'open' }
+        {
+          status: 'open',
+          gracePeriodMinutes: 10,
+          lateFineAmount: 15_000,
+          lateAfter: '2026-12-01T01:10:00.000Z',
+        }
     );
+    expect(batch.commit).toHaveBeenCalled();
+  });
+
+  it('lab lama tanpa kebijakan memakai default 15 menit dan Rp10.000', async () => {
+    getDocMock
+      .mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a'))
+      .mockResolvedValueOnce(laboratorySnapshot(true));
+
+    await openSession('s1');
+
+    expect(updateDocMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          gracePeriodMinutes: 15,
+          lateFineAmount: 10_000,
+          lateAfter: { ts: '2026-12-01T01:15:00.000Z' },
+        })
+    );
+  });
+
+  it('menolak sesi dengan jam mulai tidak valid', async () => {
+    getDocMock
+      .mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a', { startTime: '25:00' }))
+      .mockResolvedValueOnce(laboratorySnapshot(true));
+
+    const result = await openSession('s1');
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('jam mulai sesi tidak valid');
+    expect(updateDocMock).not.toHaveBeenCalled();
+  });
+
+  it('menolak Asprak yang bukan penanggung jawab sesi', async () => {
+    getDocMock.mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a'));
+
+    await expect(openSession('s1', { uid: 'asprak-2', role: 'asprak' })).resolves.toEqual({
+      success: false,
+      message: 'Sesi ini bukan tanggung jawab kamu.',
+    });
+    expect(updateDocMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('bolehKelolaSesi', () => {
+  const sesi = { asprakIds: ['asprak-1'], assistantId: 'pembuat' };
+
+  it('Asprak di asprakIds atau pembuat sesi lama boleh', () => {
+    expect(bolehKelolaSesi(sesi, { uid: 'asprak-1', role: 'asprak' })).toBe(true);
+    expect(bolehKelolaSesi(sesi, { uid: 'pembuat', role: 'asprak' })).toBe(true);
+  });
+
+  it('Asprak lain ditolak, Aslab dan Admin boleh', () => {
+    expect(bolehKelolaSesi(sesi, { uid: 'asprak-2', role: 'asprak' })).toBe(false);
+    expect(bolehKelolaSesi(sesi, { uid: 'x', role: 'aslab' })).toBe(true);
+    expect(bolehKelolaSesi(sesi, { uid: 'x', role: 'asprak', isAdmin: true })).toBe(true);
+  });
+});
+
+describe('listenSessionsByAsprak', () => {
+  function dokumen(id: string, date: string, startTime: string) {
+    return { id, data: () => ({ date, startTime, status: 'scheduled' }) };
+  }
+
+  it('menggabungkan asprakIds dan sesi lama, tanpa duplikat, urut tanggal lalu jam', () => {
+    const listeners: ((snap: unknown) => void)[] = [];
+    jest.mocked(onSnapshot).mockImplementation(((_q: unknown, next: (snap: unknown) => void) => {
+      listeners.push(next);
+      return jest.fn();
+    }) as never);
+    const callback = jest.fn();
+
+    listenSessionsByAsprak('asprak-1', callback);
+    listeners[0]({ docs: [dokumen('b', '2026-12-02', '08:00'), dokumen('a', '2026-12-01', '10:00')] });
+    expect(callback).not.toHaveBeenCalled();
+    listeners[1]({ docs: [dokumen('a', '2026-12-01', '10:00'), dokumen('lama', '2026-12-01', '07:00')] });
+
+    const ids = (callback.mock.calls[0][0] as FirestoreSession[]).map((s) => s.id);
+    expect(ids).toEqual(['lama', 'a', 'b']);
   });
 });
 
@@ -173,6 +291,7 @@ describe('closeSession', () => {
         { status: 'closed', closedAt: 'SERVER_TS' }
     );
     expect(logActionMock).toHaveBeenCalledWith(
+        batch,
         'CLOSE_SESSION',
         'sessions',
         's1',

@@ -15,6 +15,7 @@ import {
 import { getEnrollmentsByUser } from '@/lib/enrollment-service';
 import { logActionInBatch } from '@/lib/firebase/audit';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
+import { resolveLabPolicy } from '@/lib/laboratory-policy';
 import {
   requireNonEmpty,
   rethrowServiceError,
@@ -54,6 +55,13 @@ function toPraktikumSession(snapshot: DocumentSnapshot<DocumentData>): Praktikum
     // Sesi lama (Sprint 2) belum punya laboratorium: dibaca sebagai string kosong.
     laboratoryId: typeof data.laboratoryId === 'string' ? data.laboratoryId : '',
     createdAt: data.createdAt ?? '',
+    // Sprint 4: penanggung jawab dan snapshot kebijakan lab. Tidak ada pada sesi lama.
+    ...(Array.isArray(data.asprakIds)
+      ? { asprakIds: data.asprakIds.filter((id: unknown): id is string => typeof id === 'string') }
+      : {}),
+    ...(typeof data.gracePeriodMinutes === 'number' ? { gracePeriodMinutes: data.gracePeriodMinutes } : {}),
+    ...(typeof data.lateFineAmount === 'number' ? { lateFineAmount: data.lateFineAmount } : {}),
+    ...(data.openedAt ? { openedAt: data.openedAt } : {}),
   };
 }
 
@@ -168,6 +176,8 @@ export async function createSession(input: CreateSessionInput): Promise<Praktiku
       throw new Error('Laboratorium tidak aktif. Pilih laboratorium lain.');
     }
     const assistantName = await readAssistantName(db, assistantId);
+    // Snapshot awal kebijakan lab (D-06); diperbarui lagi saat sesi dibuka.
+    const kebijakan = resolveLabPolicy(laboratorySnapshot.data());
 
     const sessionRef = doc(collection(db, COLLECTIONS.sessions));
     const payload = {
@@ -179,6 +189,10 @@ export async function createSession(input: CreateSessionInput): Promise<Praktiku
       room,
       assistantId,
       assistantName,
+      // Pembuat sesi otomatis menjadi Asprak penanggung jawab (BR-06).
+      asprakIds: [assistantId],
+      gracePeriodMinutes: kebijakan.gracePeriodMinutes,
+      lateFineAmount: kebijakan.lateFineAmount,
       laboratoryId,
       status: 'scheduled' as SessionStatus,
       createdAt: serverTimestamp(),
@@ -219,6 +233,9 @@ export async function createSession(input: CreateSessionInput): Promise<Praktiku
           room,
           assistantId,
           assistantName,
+          asprakIds: [assistantId],
+          gracePeriodMinutes: kebijakan.gracePeriodMinutes,
+          lateFineAmount: kebijakan.lateFineAmount,
           laboratoryId,
           status: 'scheduled',
           createdAt: new Date().toISOString(),

@@ -1,27 +1,35 @@
 /**
- * session-actions.ts – Dev 3, guard laboratorium oleh Dev 1 (Sprint 3)
+ * session-actions.ts – Dev 3, guard laboratorium oleh Dev 1 (Sprint 3), Asprak dan
+ * snapshot kebijakan keterlambatan oleh Dev 2 (Sprint 4).
  * Aksi buka/tutup sesi dengan audit log ke Firestore.
  * Sesi tanpa laboratorium aktif tidak dapat dibuka (BR-10).
  * Hanya asisten yang boleh memanggil fungsi ini (enforced oleh Security Rules di Firestore).
+ * Saat dibuka, kebijakan lab (grace period, denda) disalin ke sesi beserta `lateAfter`,
+ * batas tepat waktu yang dipakai presensi dan rules (PRD S4 D-06, BR-07).
  */
 
 import {
+  Timestamp,
   doc,
   getDoc,
-  updateDoc,
   serverTimestamp,
   onSnapshot,
   collection,
   query,
   where,
   orderBy,
+  writeBatch,
+  type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore';
 
-import { logAction } from '@/lib/firebase/audit';
+import { logActionInBatch } from '@/lib/firebase/audit';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
-import type { SessionStatus } from '@/types';
+import { resolveLabPolicy } from '@/lib/laboratory-policy';
+import { batasTepatWaktu, waktuMulaiSesi } from '@/lib/lateness';
+import { toDateInputValue } from '@/lib/praktikum-helpers';
+import type { SessionStatus, TimestampValue, UserRole } from '@/types';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -42,11 +50,56 @@ export interface FirestoreSession {
   createdAt: unknown;
   openedAt?: unknown;
   closedAt?: unknown;
+  /** Sprint 4: UID Asprak penanggung jawab (BR-06). Sesi lama hanya punya `assistantId`. */
+  asprakIds?: string[];
+  /** Sprint 4: snapshot kebijakan lab saat sesi dibuka (D-06). */
+  gracePeriodMinutes?: number;
+  lateFineAmount?: number;
+  /** Sprint 4: batas tepat waktu (jam mulai WIB + grace period). Tidak ada pada sesi lama. */
+  lateAfter?: unknown;
 }
 
 export interface ActionResult {
   success: boolean;
   message: string;
+}
+
+/** Tanggal sesi `YYYY-MM-DD` (WIB); dokumen lama berisi Timestamp ikut dinormalkan. */
+export function tanggalSesi(value: unknown): string {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return toDateInputValue(value as TimestampValue | null | undefined);
+}
+
+/** Identitas pemanggil untuk guard Asprak di aplikasi. Rules tetap penegak utamanya. */
+export interface PemanggilSesi {
+  uid: string;
+  role: UserRole;
+  isAdmin?: boolean;
+}
+
+export const BUKAN_SESI_ANDA_MESSAGE = 'Sesi ini bukan tanggung jawab kamu.';
+export const JADWAL_TIDAK_VALID_MESSAGE =
+  'Tanggal atau jam mulai sesi tidak valid. Perbaiki jadwal sesi terlebih dahulu.';
+
+/** UID penanggung jawab sesi: `asprakIds`, ditambah `assistantId` untuk sesi lama. */
+export function penanggungJawabSesi(
+  session: Pick<FirestoreSession, 'asprakIds' | 'assistantId'>
+): string[] {
+  const ids = Array.isArray(session.asprakIds)
+    ? session.asprakIds.filter((id): id is string => typeof id === 'string' && id !== '')
+    : [];
+  if (typeof session.assistantId === 'string' && session.assistantId !== '') ids.push(session.assistantId);
+  return [...new Set(ids)];
+}
+
+/** Asprak hanya boleh mengelola sesinya sendiri; Aslab dan Admin boleh semua. */
+export function bolehKelolaSesi(
+  session: Pick<FirestoreSession, 'asprakIds' | 'assistantId'>,
+  pemanggil: PemanggilSesi | undefined
+): boolean {
+  if (!pemanggil) return true;
+  if (pemanggil.isAdmin || pemanggil.role === 'admin' || pemanggil.role === 'aslab') return true;
+  return penanggungJawabSesi(session).includes(pemanggil.uid);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -63,12 +116,18 @@ export const LAB_INACTIVE_MESSAGE =
 
 // ─── Buka sesi (scheduled → open) ────────────────────────────────────────────
 
-export async function openSession(sessionId: string): Promise<ActionResult> {
+export async function openSession(
+  sessionId: string,
+  pemanggil?: PemanggilSesi
+): Promise<ActionResult> {
   try {
     const session = await fetchSession(sessionId);
 
     if (!session) {
       return { success: false, message: 'Sesi tidak ditemukan.' };
+    }
+    if (!bolehKelolaSesi(session, pemanggil)) {
+      return { success: false, message: BUKAN_SESI_ANDA_MESSAGE };
     }
     if (session.status !== 'scheduled') {
       return {
@@ -88,15 +147,31 @@ export async function openSession(sessionId: string): Promise<ActionResult> {
       return { success: false, message: LAB_INACTIVE_MESSAGE };
     }
 
-    const before = { status: session.status };
-    const after = { status: 'open' as SessionStatus };
+    const mulai = waktuMulaiSesi(tanggalSesi(session.date), session.startTime);
+    if (!mulai) {
+      return { success: false, message: JADWAL_TIDAK_VALID_MESSAGE };
+    }
+    const kebijakan = resolveLabPolicy(laboratorySnapshot.data());
+    const lateAfter = batasTepatWaktu(mulai, kebijakan.gracePeriodMinutes);
 
-    await updateDoc(doc(getDb(), COLLECTIONS.sessions, sessionId), {
+    const before = { status: session.status };
+    const after = {
+      status: 'open' as SessionStatus,
+      gracePeriodMinutes: kebijakan.gracePeriodMinutes,
+      lateFineAmount: kebijakan.lateFineAmount,
+      lateAfter: lateAfter.toISOString(),
+    };
+
+    const batch = writeBatch(getDb());
+    batch.update(doc(getDb(), COLLECTIONS.sessions, sessionId), {
       status: 'open',
       openedAt: serverTimestamp(),
+      gracePeriodMinutes: kebijakan.gracePeriodMinutes,
+      lateFineAmount: kebijakan.lateFineAmount,
+      lateAfter: Timestamp.fromDate(lateAfter),
     });
-
-    await logAction('OPEN_SESSION', COLLECTIONS.sessions, sessionId, before, after);
+    logActionInBatch(batch, 'OPEN_SESSION', COLLECTIONS.sessions, sessionId, before, after);
+    await batch.commit();
 
     return { success: true, message: 'Sesi berhasil dibuka.' };
   } catch (err) {
@@ -107,12 +182,18 @@ export async function openSession(sessionId: string): Promise<ActionResult> {
 
 // ─── Tutup sesi (open → closed) ──────────────────────────────────────────────
 
-export async function closeSession(sessionId: string): Promise<ActionResult> {
+export async function closeSession(
+  sessionId: string,
+  pemanggil?: PemanggilSesi
+): Promise<ActionResult> {
   try {
     const session = await fetchSession(sessionId);
 
     if (!session) {
       return { success: false, message: 'Sesi tidak ditemukan.' };
+    }
+    if (!bolehKelolaSesi(session, pemanggil)) {
+      return { success: false, message: BUKAN_SESI_ANDA_MESSAGE };
     }
     if (session.status !== 'open') {
       return {
@@ -124,12 +205,13 @@ export async function closeSession(sessionId: string): Promise<ActionResult> {
     const before = { status: session.status };
     const after = { status: 'closed' as SessionStatus };
 
-    await updateDoc(doc(getDb(), COLLECTIONS.sessions, sessionId), {
+    const batch = writeBatch(getDb());
+    batch.update(doc(getDb(), COLLECTIONS.sessions, sessionId), {
       status: 'closed',
       closedAt: serverTimestamp(),
     });
-
-    await logAction('CLOSE_SESSION', COLLECTIONS.sessions, sessionId, before, after);
+    logActionInBatch(batch, 'CLOSE_SESSION', COLLECTIONS.sessions, sessionId, before, after);
+    await batch.commit();
 
     return { success: true, message: 'Sesi berhasil ditutup.' };
   } catch (err) {
@@ -209,3 +291,61 @@ export function listenAllSessions(
   );
 }
 
+
+// ─── Realtime listener: sesi tanggung jawab satu Asprak (Sprint 4, BR-06) ────
+
+function kunciUrut(session: FirestoreSession): string {
+  return `${tanggalSesi(session.date)} ${session.startTime ?? ''}`;
+}
+
+/**
+ * Sesi yang memuat `uid` di `asprakIds`, digabung dengan sesi lama yang hanya punya
+ * `assistantId`. Dua query sederhana tanpa orderBy, jadi tidak butuh indeks komposit;
+ * hasil digabung per ID dan diurutkan tanggal lalu jam mulai di klien.
+ */
+export function listenSessionsByAsprak(
+  uid: string,
+  callback: (sessions: FirestoreSession[]) => void,
+  onError?: (message: string) => void,
+): Unsubscribe {
+  const db = getDb();
+  const hasil: { asprak: FirestoreSession[] | null; lama: FirestoreSession[] | null } = {
+    asprak: null,
+    lama: null,
+  };
+
+  const kirim = () => {
+    if (hasil.asprak === null || hasil.lama === null) return;
+    const perId = new Map<string, FirestoreSession>();
+    for (const sesi of [...hasil.lama, ...hasil.asprak]) perId.set(sesi.id, sesi);
+    callback([...perId.values()].sort((a, b) => kunciUrut(a).localeCompare(kunciUrut(b))));
+  };
+  const gagal = (err: unknown) => {
+    console.warn('[listenSessionsByAsprak] error:', err);
+    onError?.(mapFirebaseError(err).message);
+  };
+  const keSesi = (docs: { id: string; data(): DocumentData }[]) =>
+    docs.map((d) => ({ id: d.id, ...d.data() }) as FirestoreSession);
+
+  const berhentiAsprak = onSnapshot(
+    query(collection(db, COLLECTIONS.sessions), where('asprakIds', 'array-contains', uid)),
+    (snap) => {
+      hasil.asprak = keSesi(snap.docs);
+      kirim();
+    },
+    gagal,
+  );
+  const berhentiLama = onSnapshot(
+    query(collection(db, COLLECTIONS.sessions), where('assistantId', '==', uid)),
+    (snap) => {
+      hasil.lama = keSesi(snap.docs);
+      kirim();
+    },
+    gagal,
+  );
+
+  return () => {
+    berhentiAsprak();
+    berhentiLama();
+  };
+}

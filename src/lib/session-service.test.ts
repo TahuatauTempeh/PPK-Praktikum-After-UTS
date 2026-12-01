@@ -104,6 +104,14 @@ describe('createSession laboratorium', () => {
       { collectionName: 'sessions', id: 's1' },
       expect.objectContaining({ laboratoryId: 'lab-a', status: 'scheduled', assistantName: 'Raka Pratama' })
     );
+    expect(batch.set).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        asprakIds: [INPUT.assistantId],
+        gracePeriodMinutes: 15,
+        lateFineAmount: 10_000,
+      })
+    );
     expect(logActionInBatchMock).toHaveBeenCalledWith(
       batch,
       'CREATE',
