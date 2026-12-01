@@ -17,12 +17,18 @@ import { AssistantText } from './components/assistant-text';
 import { ScheduleIcon } from './components/schedule-icon';
 import { SessionCardSurface, summaryDock } from './components/session-card-surface';
 import { SessionConfirmation } from './components/session-confirmation';
-import { statusPresensi } from '@/lib/lateness';
-import { LABEL_STATUS } from '@/screens/asprak/ringkasan-presensi';
+import { statusPresensi, type StatusKehadiran } from '@/lib/lateness';
 import { formatAttendanceTime, formatSessionDate } from './session-format';
 import { summarizeAttendance } from './session-summary';
 
 type Props = { firestoreId: string; onBack: () => void; onRecap?: (id: string) => void };
+
+/** Label per baris presensi. Sprint 4: terlambat tetap hadir; izin bukan hadir (BR-11). */
+const LABEL_PRESENSI: Record<StatusKehadiran, string> = {
+  present_on_time: 'Hadir',
+  present_late: 'Hadir terlambat',
+  excused: 'Izin',
+};
 
 export default function SessionScreen({ firestoreId, onBack, onRecap }: Props) {
   const theme = useTheme();
@@ -201,7 +207,7 @@ export default function SessionScreen({ firestoreId, onBack, onRecap }: Props) {
                           style={[styles.recordStatus, statusPresensi(rec) !== 'excused' && styles.presentText]}
                           tone="secondary"
                         >
-                          {LABEL_STATUS[statusPresensi(rec)]}
+                          {LABEL_PRESENSI[statusPresensi(rec)]}
                         </AssistantText>
                       </View>
                     </View>
