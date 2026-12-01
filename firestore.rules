@@ -153,6 +153,45 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ─── 4c. LabMemberships Collection (Sprint 4, Dev 1) ─────────────────────
+    // ID dokumen {laboratoryId}_{userId}. Dibaca pemilik atau staf; hanya Aslab/Admin yang
+    // menulis (Asprak ditolak). Tidak dihapus permanen: keluar dari lab = isActive false.
+
+    function isValidLabMembership(membershipId, d) {
+      return d.keys().hasOnly([
+          'id', 'laboratoryId', 'courseId', 'userId', 'userName', 'userNim', 'userEmail',
+          'memberRole', 'isActive', 'assignedBy', 'assignedAt', 'updatedAt'
+        ])
+        && d.keys().hasAll([
+          'id', 'laboratoryId', 'courseId', 'userId', 'userName', 'userNim', 'userEmail',
+          'memberRole', 'isActive', 'assignedBy', 'assignedAt', 'updatedAt'
+        ])
+        && d.id == membershipId
+        && d.laboratoryId is string && d.laboratoryId.size() > 0
+        && d.userId is string && d.userId.size() > 0
+        && membershipId == d.laboratoryId + '_' + d.userId
+        && d.courseId is string
+        && d.userName is string && d.userNim is string && d.userEmail is string
+        && d.memberRole in ['praktikan', 'asprak', 'aslab']
+        && d.isActive is bool
+        && d.assignedBy == request.auth.uid
+        && d.updatedAt == request.time
+        && exists(/databases/$(database)/documents/laboratories/$(d.laboratoryId));
+    }
+
+    match /labMemberships/{membershipId} {
+      allow read: if isAuthenticated()
+        && (resource.data.userId == request.auth.uid || isAsisten());
+      allow create: if isAslab()
+        && isValidLabMembership(membershipId, request.resource.data)
+        && request.resource.data.assignedAt == request.time;
+      allow update: if isAslab()
+        && isValidLabMembership(membershipId, request.resource.data)
+        && resource.data.laboratoryId == request.resource.data.laboratoryId
+        && resource.data.userId == request.resource.data.userId;
+      allow delete: if false;
+    }
+
     // ─── 5. Attendance Collection (Dev 1 rules / Dev 2 callable) ────────────
     // ID dokumen: {sessionId}_{uid}
     // Aturan pencegahan:

@@ -130,6 +130,8 @@ function RootNavigator() {
             <Stack.Protected guard={canManageLabs(profile)} redirectTo={homeHrefFor(profile)}>
                 <Stack.Screen name="(aslab)" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="aslab/lab" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="aslab/lab" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="aslab/bulk" options={{ animation: 'slide_from_right' }} />
             </Stack.Protected>
 
             <Stack.Protected guard={profile?.role === 'asprak'} redirectTo={homeHrefFor(profile)}>
