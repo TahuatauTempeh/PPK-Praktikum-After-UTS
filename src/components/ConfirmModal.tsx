@@ -6,7 +6,7 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { spacing, useTheme } from '@/theme';
+import { radius, spacing, typography, useTheme } from '@/theme';
 
 interface ConfirmModalProps {
   visible: boolean;
@@ -45,7 +45,7 @@ export function ConfirmModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { backgroundColor: theme.colors.scrim }]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
@@ -87,13 +87,12 @@ export function ConfirmModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.page,
   },
   modalContent: {
-    borderRadius: 20,
+    borderRadius: radius.control,
     padding: spacing.page,
     width: '100%',
     maxWidth: 400,
@@ -105,15 +104,12 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
+    ...typography.sectionHeading,
     textAlign: 'center',
   },
   message: {
-    fontSize: 15,
-    fontWeight: '500',
+    ...typography.body,
     textAlign: 'center',
-    lineHeight: 22,
   },
   buttonRow: {
     flexDirection: 'row',
@@ -122,14 +118,12 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: radius.button,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelButton: {},
   confirmButton: {},
-  buttonText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
+  buttonText: typography.label,
 });

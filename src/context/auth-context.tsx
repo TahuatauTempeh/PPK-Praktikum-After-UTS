@@ -50,6 +50,8 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const OFFLINE_PROFILE_MESSAGE = 'Tidak ada koneksi internet. Profil belum bisa dimuat.';
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [initialAuth] = useState(() => {
     try {
@@ -108,6 +110,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
 
             if (pendingProfile.current) return;
+
+            // Cache kosong saat offline bukan bukti profil tidak ada; listener tetap
+            // hidup dan snapshot server akan memulihkan status begitu koneksi kembali.
+            if (snapshot.metadata.fromCache) {
+              setProfile(null);
+              setAuditActor(null);
+              setProfileError({ code: 'unavailable', message: OFFLINE_PROFILE_MESSAGE });
+              setStatus('error');
+              return;
+            }
 
             setProfile(null);
             setAuditActor(null);
