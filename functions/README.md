@@ -93,14 +93,22 @@ heroku config:set \
   -a ppk-notifier
 
 # Deploy folder functions/ sebagai root aplikasi
-FIREBASE_SERVICE_ACCOUNT_FILE=/path/to/service-account.json \
-HEROKU_APP=ppk-notifier \
-./scripts/deploy-notifier.sh
+HEROKU_APP=ppk-notifier ./scripts/deploy-notifier.sh
 ```
 
 Script deploy memakai `git archive`, jadi tidak membutuhkan `git-subtree`.
-Script juga menyimpan service account ke config var dan mengatur satu worker
-Basic. Jika ingin deploy manual, `git subtree` bisa dipakai bila terpasang:
+`FIREBASE_SERVICE_ACCOUNT_FILE` opsional: jika diisi, script menyimpannya ke
+config var; jika kosong, script memastikan config var sudah ada. Kolaborator
+cukup `heroku login` tanpa memegang file service account. Jika `Procfile` berisi
+proses `web`, script menjalankan satu web dyno Basic dengan
+`ENABLE_NOTIFICATION_WORKER=true` dan `worker=0`; jika tidak, satu worker dyno
+Basic.
+
+Tambahkan kolaborator yang boleh deploy dengan
+`heroku access:add <email> -a ppk-notifier`. Kolaborator app pribadi dapat
+membaca seluruh config var, termasuk service account.
+
+Jika ingin deploy manual, `git subtree` bisa dipakai bila terpasang:
 
 ```bash
 git subtree split --prefix functions -b notifier-deploy
