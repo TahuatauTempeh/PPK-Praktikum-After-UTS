@@ -1,6 +1,7 @@
 import { getDoc, runTransaction } from 'firebase/firestore';
 
 import { getEnrollmentsByUser } from '@/lib/enrollment-service';
+import { notifyFineCreated } from '@/lib/payment-service';
 
 import { submitAttendanceViaTransaction } from './attendance-fallback';
 
@@ -24,6 +25,7 @@ jest.mock('@/lib/firebase/firestore', () => ({
   },
 }));
 jest.mock('@/lib/enrollment-service', () => ({ getEnrollmentsByUser: jest.fn() }));
+jest.mock('@/lib/payment-service', () => ({ notifyFineCreated: jest.fn() }));
 
 type Data = Record<string, unknown>;
 
@@ -69,6 +71,7 @@ function ts(iso: string) {
 
 beforeEach(() => {
   jest.spyOn(Date, 'now').mockReturnValue(SEKARANG);
+  jest.mocked(notifyFineCreated).mockReset().mockResolvedValue(true);
   jest.mocked(getEnrollmentsByUser).mockResolvedValue([
     { id: 'c1_u1', classId: 'c1', userId: 'u1', userName: 'Bunga', enrolledAt: '' },
   ]);
@@ -135,6 +138,7 @@ describe('submitAttendanceViaTransaction', () => {
     });
     expect(ditulis.map((w) => w.path)).toEqual(['attendance/s1_u1', 'auditLogs/auto']);
     expect(ditulis[0].data).toMatchObject({ attendanceStatus: 'present_on_time', gracePeriodMinutes: 10, fineId: null });
+    expect(notifyFineCreated).not.toHaveBeenCalled();
   });
 
   it('presensi setelah lateAfter terlambat dan membuat tepat satu tagihan nominal tetap', async () => {
@@ -177,6 +181,38 @@ describe('submitAttendanceViaTransaction', () => {
       updatedAt: 'SERVER_TS',
     });
     expect(ditulis[3].data).toMatchObject({ action: 'CREATE_FINE', docId: 's1_u1', actorUid: 'u1' });
+    expect(notifyFineCreated).toHaveBeenCalledTimes(1);
+    expect(notifyFineCreated).toHaveBeenCalledWith('s1_u1');
+  });
+
+  it('presensi terlambat tetap sukses bila notifikasi tagihan gagal dikirim', async () => {
+    siapkan({
+      'sessions/s1': {
+        status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+        gracePeriodMinutes: 10, lateFineAmount: 15_000, lateAfter: ts('2026-11-23T01:00:00.000Z'),
+      },
+    });
+    jest.mocked(notifyFineCreated).mockRejectedValueOnce(new Error('offline'));
+
+    await expect(submitAttendanceViaTransaction('s1', POSISI, PROFIL)).resolves.toMatchObject({
+      ok: true,
+      attendanceStatus: 'present_late',
+      fine: { id: 's1_u1', amount: 15_000 },
+    });
+    expect(notifyFineCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it('tidak mengirim notifikasi tagihan bila transaksi gagal', async () => {
+    siapkan({
+      'sessions/s1': {
+        status: 'open', classId: 'c1', laboratoryId: 'lab-a', title: 'Normalisasi', date: '2026-11-23',
+        gracePeriodMinutes: 10, lateFineAmount: 15_000, lateAfter: ts('2026-11-23T01:00:00.000Z'),
+      },
+    });
+    jest.mocked(runTransaction).mockRejectedValueOnce({ code: 'unavailable' });
+
+    await expect(submitAttendanceViaTransaction('s1', POSISI, PROFIL)).resolves.toMatchObject({ ok: false });
+    expect(notifyFineCreated).not.toHaveBeenCalled();
   });
 
   it('mengulang sekali dengan status sebaliknya bila rules menolak tepat di garis batas', async () => {

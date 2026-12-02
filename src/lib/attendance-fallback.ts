@@ -22,6 +22,7 @@ import { buildFineDoc, fineIdFor } from '@/lib/fine-service';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
 import { haversineMeters } from '@/lib/geo';
 import { evaluasiTerhadapBatas, tanggalSesi, type HasilKeterlambatan } from '@/lib/lateness';
+import { notifyFineCreated } from '@/lib/payment-service';
 import { DEFAULT_LATE_FINE_AMOUNT, type AttendanceSubmitResult, type UserProfile } from '@/types';
 
 export type ProfilPresensi = Pick<UserProfile, 'id' | 'name' | 'nim'>;
@@ -224,6 +225,14 @@ export async function submitAttendanceViaTransaction(
         batas !== null && Math.abs(Date.now() + selisihJamServerMs - batas.getTime()) <= AMBANG_BATAS_MS;
       if (!ditolakRules(error) || !dekatBatas) throw error;
       hasil = await catat(true);
+    }
+
+    // Notifikasi "Tagihan Denda Baru" (FR-PNOT-01) dipicu setelah transaksi berhasil, bukan
+    // di dalamnya: transaksi bisa diulang Firestore, dan tagihan harus sudah ada saat backend
+    // membacanya. Tidak ditunggu dan galatnya diabaikan, supaya presensi tidak tertahan oleh
+    // jaringan backend; backend memeriksa pemilik tagihan dan mencegah kiriman ganda.
+    if (hasil.fine) {
+      notifyFineCreated(hasil.fine.id).catch(() => undefined);
     }
 
     // Jam tercatat dibaca dari server; bila gagal dibaca, jam perangkat cukup untuk tampilan
