@@ -7,6 +7,7 @@ const {
 } = require('@firebase/rules-unit-testing');
 const {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -15,10 +16,11 @@ const {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } = require('firebase/firestore');
 
 const RULES = path.join(__dirname, '../../firestore.rules');
-const EXPECTED_SCENARIOS = 20;
+const EXPECTED_SCENARIOS = 31;
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 const [host, portText] = emulatorHost.split(':');
 const port = Number(portText ?? 8080);
@@ -61,10 +63,21 @@ function validAttendance(sessionId, overrides = {}) {
         ['p1', { name: 'Praktikan Satu', nim: '001', role: 'praktikan', isAdmin: false }],
         ['p2', { name: 'Praktikan Dua', nim: '002', role: 'praktikan', isAdmin: false }],
         ['a1', { name: 'Asisten Satu', nim: 'A01', role: 'asisten', isAdmin: false }],
+        ['asprak1', { name: 'Asprak Satu', nim: 'P01', role: 'asprak', isAdmin: false }],
+        ['aslab1', { name: 'Aslab Satu', nim: 'L01', role: 'aslab', isAdmin: false }],
+        ['adm1', { name: 'Admin Satu', nim: 'ADM', role: 'asprak', isAdmin: true }],
       ];
       for (const [uid, data] of users) {
         await setDoc(doc(db, 'users', uid), data);
       }
+
+      await setDoc(doc(db, 'courses', 'c-if201'), {
+        code: 'IF201',
+        name: 'Basis Data',
+        semester: '2026/2027-Ganjil',
+        aslabIds: ['aslab1'],
+        isActive: true,
+      });
 
       await setDoc(doc(db, 'classes', 'c1'), { name: 'IF-3A', assistantId: 'a1' });
       await setDoc(doc(db, 'enrollments', 'c1_p1'), { classId: 'c1', userId: 'p1' });
@@ -107,10 +120,50 @@ function validAttendance(sessionId, overrides = {}) {
         userNim: '002',
       });
       await setDoc(doc(db, 'notificationState', 'sessions'), { docs: {} });
+      await setDoc(doc(db, 'fines', 's1_p1'), {
+        id: 's1_p1',
+        userId: 'p1',
+        userName: 'Praktikan Satu',
+        userNim: '001',
+        sessionId: 's1',
+        attendanceId: 's1_p1',
+        lateMinutes: 5,
+        amount: 10000,
+        status: 'unpaid',
+        latestOrderId: null,
+        paidAt: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'fines', 's1_p2'), {
+        id: 's1_p2',
+        userId: 'p2',
+        userName: 'Praktikan Dua',
+        userNim: '002',
+        sessionId: 's1',
+        attendanceId: 's1_p2',
+        lateMinutes: 10,
+        amount: 10000,
+        status: 'unpaid',
+        latestOrderId: null,
+        paidAt: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'paymentTransactions', 'ord-1'), {
+        orderId: 'ord-1',
+        fineId: 's1_p1',
+        userId: 'p1',
+        amount: 10000,
+        status: 'pending',
+      });
     });
 
     const p1 = testEnv.authenticatedContext('p1').firestore();
     const a1 = testEnv.authenticatedContext('a1').firestore();
+    const asprak1 = testEnv.authenticatedContext('asprak1').firestore();
+    const aslab1 = testEnv.authenticatedContext('aslab1').firestore();
+    const adm1 = testEnv.authenticatedContext('adm1').firestore();
 
     const hasil = [];
     async function cek(name, fn) {
@@ -183,6 +236,108 @@ function validAttendance(sessionId, overrides = {}) {
       assertFails(getDoc(doc(p1, 'notificationState', 'sessions'))));
     await cek('asisten tidak menulis baseline notifikasi', () =>
       assertFails(setDoc(doc(a1, 'notificationState', 'sessions'), { docs: {} })));
+
+    await cek('aslab membuat lab dan keanggotaan aslab dalam satu batch', async () => {
+      const batch = writeBatch(aslab1);
+      batch.set(doc(aslab1, 'laboratories', 'lab-batch'), {
+        name: 'Lab Batch',
+        code: 'LAB-B',
+        building: 'Gedung B',
+        floor: '1',
+        room: 'B101',
+        latitude: -7.05,
+        longitude: 110.44,
+        radiusMeters: 100,
+        description: '',
+        courseId: 'c-if201',
+        aslabIds: ['aslab1'],
+        gracePeriodMinutes: 15,
+        lateFineAmount: 10000,
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: 'aslab1',
+      });
+      batch.set(doc(aslab1, 'labMemberships', 'lab-batch_aslab1'), {
+        id: 'lab-batch_aslab1',
+        laboratoryId: 'lab-batch',
+        courseId: 'c-if201',
+        userId: 'aslab1',
+        userName: 'Aslab Satu',
+        userNim: 'L01',
+        userEmail: 'aslab1@test.local',
+        memberRole: 'aslab',
+        isActive: true,
+        assignedBy: 'aslab1',
+        assignedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await assertSucceeds(batch.commit());
+    });
+    await cek('asprak ditolak membuat laboratorium', () =>
+      assertFails(setDoc(doc(asprak1, 'laboratories', 'lab-asprak'), {
+        name: 'Lab Asprak',
+        code: 'ASP',
+        building: 'Gedung A',
+        floor: '1',
+        room: 'A101',
+        latitude: -7.05,
+        longitude: 110.44,
+        radiusMeters: 100,
+        description: '',
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: 'asprak1',
+      })));
+    await cek('asprak ditolak menulis labMemberships', () =>
+      assertFails(setDoc(doc(asprak1, 'labMemberships', 'lab-a_p1'), {
+        id: 'lab-a_p1',
+        laboratoryId: 'lab-a',
+        courseId: 'c-if201',
+        userId: 'p1',
+        userName: 'Praktikan Satu',
+        userNim: '001',
+        userEmail: 'p1@test.local',
+        memberRole: 'praktikan',
+        isActive: true,
+        assignedBy: 'asprak1',
+        assignedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })));
+    await cek('asprak ditolak menulis courses', () =>
+      assertFails(setDoc(doc(asprak1, 'courses', 'c-new'), {
+        code: 'IF999',
+        name: 'Test',
+        isActive: true,
+      })));
+    await cek('praktikan ditolak menghapus laboratorium atau menulis labMemberships', () =>
+      assertFails(deleteDoc(doc(p1, 'laboratories', 'lab-a'))));
+    await cek('aslab dapat membaca fines dan paymentTransactions', async () => {
+      await assertSucceeds(getDoc(doc(aslab1, 'fines', 's1_p1')));
+      await assertSucceeds(getDoc(doc(aslab1, 'paymentTransactions', 'ord-1')));
+    });
+    await cek('asprak ditolak membaca fines', () =>
+      assertFails(getDoc(doc(asprak1, 'fines', 's1_p1'))));
+    await cek('praktikan membaca fine miliknya tetapi ditolak membaca fine orang lain', async () => {
+      await assertSucceeds(getDoc(doc(p1, 'fines', 's1_p1')));
+      await assertFails(getDoc(doc(p1, 'fines', 's1_p2')));
+    });
+    await cek('praktikan ditolak mengubah status fine menjadi success', () =>
+      assertFails(updateDoc(doc(p1, 'fines', 's1_p1'), { status: 'success' })));
+    await cek('praktikan ditolak menulis paymentTransactions', () =>
+      assertFails(setDoc(doc(p1, 'paymentTransactions', 'ord-p1'), {
+        orderId: 'ord-p1',
+        userId: 'p1',
+        status: 'success',
+      })));
+    await cek('admin dapat menetapkan peran user menjadi aslab', () =>
+      assertSucceeds(updateDoc(doc(adm1, 'users', 'asprak1'), {
+        role: 'aslab',
+        roleUpdatedBy: 'adm1',
+        roleUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })));
 
     for (const [name, status] of hasil) {
       console.log(`${status}  ${name}`);

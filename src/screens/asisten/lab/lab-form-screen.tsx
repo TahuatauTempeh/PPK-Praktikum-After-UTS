@@ -352,6 +352,15 @@ export default function LabFormScreen({ labId, onBack, onSaved }: Props) {
                                 {errors.courseId}
                             </AssistantText>
                         ) : null}
+                        {isEditing && form.courseId && !selectableCourses.some(course => course.id === form.courseId) ? (
+                            <AssistantText variant="caption" tone="secondary">
+                                Mata kuliah terpasang:{' '}
+                                {(() => {
+                                    const currentCourse = courses.find(course => course.id === form.courseId);
+                                    return currentCourse ? `${currentCourse.code} · ${currentCourse.name}` : form.courseId;
+                                })()}
+                            </AssistantText>
+                        ) : null}
                     </View>
 
                     {renderField('name', 'Nama', {

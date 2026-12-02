@@ -152,8 +152,31 @@ export async function createLaboratory(input: CreateLaboratoryInput): Promise<La
     });
     logActionInBatch(batch, 'CREATE', COLLECTIONS.laboratories, labRef.id, null, {
       ...clean,
+      aslabIds: [uid],
       isActive: true,
     });
+
+    // Pembuat lab otomatis menjadi anggota `aslab` lab itu, supaya muncul di daftar Pindah Lab (UAT-ASLAB-09).
+    const creator = (await getDoc(doc(db, COLLECTIONS.users, uid))).data() ?? {};
+    const membershipId = `${labRef.id}_${uid}`;
+    const membershipBase = {
+      id: membershipId,
+      laboratoryId: labRef.id,
+      courseId: clean.courseId,
+      userId: uid,
+      userName: str(creator.name),
+      userNim: str(creator.nim),
+      userEmail: str(creator.email),
+      memberRole: 'aslab' as const,
+      isActive: true,
+      assignedBy: uid,
+    };
+    batch.set(doc(db, COLLECTIONS.labMemberships, membershipId), {
+      ...membershipBase,
+      assignedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    logActionInBatch(batch, 'ASSIGN', COLLECTIONS.labMemberships, membershipId, null, membershipBase);
     await batch.commit();
 
     const created = await getDoc(labRef);
