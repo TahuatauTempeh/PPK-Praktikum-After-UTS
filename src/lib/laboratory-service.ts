@@ -154,6 +154,24 @@ export async function createLaboratory(input: CreateLaboratoryInput): Promise<La
       ...clean,
       isActive: true,
     });
+
+    // Pembuat lab otomatis menjadi anggota `aslab` lab itu, supaya muncul di daftar Pindah Lab (UAT-ASLAB-09).
+    const creator = (await getDoc(doc(db, COLLECTIONS.users, uid))).data() ?? {};
+    const membershipId = `${labRef.id}_${uid}`;
+    batch.set(doc(db, COLLECTIONS.labMemberships, membershipId), {
+      id: membershipId,
+      laboratoryId: labRef.id,
+      courseId: clean.courseId,
+      userId: uid,
+      userName: str(creator.name),
+      userNim: str(creator.nim),
+      userEmail: str(creator.email),
+      memberRole: 'aslab',
+      isActive: true,
+      assignedBy: uid,
+      assignedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
     await batch.commit();
 
     const created = await getDoc(labRef);
