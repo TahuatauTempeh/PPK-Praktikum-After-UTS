@@ -21,14 +21,24 @@ const TAB: Record<string, { label: string; ikon: IkonNama }> = {
   riwayat: { label: 'Riwayat', ikon: 'riwayat' },
   izin: { label: 'Izin', ikon: 'izin' },
   peta: { label: 'Peta', ikon: 'lokasi' },
+  tagihan: { label: 'Tagihan', ikon: 'riwayat' },
   profil: { label: 'Profil', ikon: 'profil' },
 };
 
-const RUTE: Record<string, '/(praktikan)' | '/(praktikan)/riwayat' | '/(praktikan)/izin' | '/(praktikan)/peta' | '/(praktikan)/profil'> = {
+const RUTE: Record<
+  string,
+  | '/(praktikan)'
+  | '/(praktikan)/riwayat'
+  | '/(praktikan)/izin'
+  | '/(praktikan)/peta'
+  | '/(praktikan)/tagihan'
+  | '/(praktikan)/profil'
+> = {
   index: '/(praktikan)',
   riwayat: '/(praktikan)/riwayat',
   izin: '/(praktikan)/izin',
   peta: '/(praktikan)/peta',
+  tagihan: '/(praktikan)/tagihan',
   profil: '/(praktikan)/profil',
 };
 

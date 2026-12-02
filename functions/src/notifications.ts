@@ -5,19 +5,26 @@
  */
 
 import { getFirestore } from 'firebase-admin/firestore';
-import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 
 import {
+  handleFineCreated,
+  handlePaymentTransactionUpdated,
   handlePermissionReviewed,
   handleSessionUpdated,
 } from './notification-handlers';
 
 export {
+  handleFineCreated,
+  handlePaymentTransactionUpdated,
   handlePermissionReviewed,
   handleSessionUpdated,
+  notifyPaymentTransactionStatus,
 } from './notification-handlers';
 export type {
+  FirestoreCreateEvent,
   FirestoreUpdateEvent,
+  PaymentStatusNotificationInput,
   SendPushMessages,
   SnapshotLike,
 } from './notification-handlers';
@@ -52,5 +59,35 @@ export const onPermissionReviewed = onDocumentUpdated(
   },
   async (event) => {
     await handlePermissionReviewed(getFirestore(), event);
+  }
+);
+
+/**
+ * Trigger saat tagihan denda baru dibuat (`fines/{fineId}`).
+ */
+export const onFineCreated = onDocumentCreated(
+  {
+    document: 'fines/{fineId}',
+    region: REGION,
+    maxInstances: MAX_INSTANCES,
+    timeoutSeconds: 60,
+  },
+  async (event) => {
+    await handleFineCreated(getFirestore(), event);
+  }
+);
+
+/**
+ * Trigger saat status transaksi pembayaran diperbarui menjadi `success` atau `failed`.
+ */
+export const onPaymentTransactionUpdated = onDocumentUpdated(
+  {
+    document: 'paymentTransactions/{orderId}',
+    region: REGION,
+    maxInstances: MAX_INSTANCES,
+    timeoutSeconds: 60,
+  },
+  async (event) => {
+    await handlePaymentTransactionUpdated(getFirestore(), event);
   }
 );

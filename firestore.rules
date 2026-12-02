@@ -324,5 +324,58 @@ service cloud.firestore {
         && request.resource.data.usedBy == request.auth.uid;
       allow create, delete: if isAdmin();
     }
+
+    // ─── 10. Fines Collection (Sprint 4, Dev 2 & Dev 4) ─────────────────────
+    // ID dokumen deterministik `{sessionId}_{uid}`.
+    // Praktikan pemilik dan Aslab/Admin boleh membaca.
+    // Create dari klien hanya sah saat presensi terlambat (status awal `unpaid`,
+    // `latestOrderId == null`, `paidAt == null`). Update status (`pending`/`success`/`failed`)
+    // dan delete ditolak untuk seluruh klien — hanya Admin SDK backend yang boleh mengubah.
+
+    function validFineCreate(fineId) {
+      let d = request.resource.data;
+      let sesiPath = /databases/$(database)/documents/sessions/$(d.sessionId);
+      return getUserData().role == 'praktikan'
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'userNim', 'sessionId', 'sessionTitle', 'sessionDate',
+          'classId', 'laboratoryId', 'attendanceId', 'lateMinutes', 'amount', 'status',
+          'latestOrderId', 'paidAt', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasAll([
+          'userId', 'sessionId', 'attendanceId', 'lateMinutes', 'amount', 'status',
+          'latestOrderId', 'paidAt', 'createdAt', 'updatedAt'
+        ])
+        && d.sessionId is string && d.sessionId.size() > 0
+        && d.userId == request.auth.uid
+        && fineId == d.sessionId + '_' + request.auth.uid
+        && d.attendanceId == fineId
+        && d.status == 'unpaid'
+        && d.latestOrderId == null
+        && d.paidAt == null
+        && d.lateMinutes is number && d.lateMinutes > 0
+        && d.amount is int && d.amount >= 1000 && d.amount <= 500000
+        && d.createdAt == request.time
+        && d.updatedAt == request.time
+        && exists(sesiPath)
+        && get(sesiPath).data.status == 'open'
+        && exists(/databases/$(database)/documents/attendance/$(fineId));
+    }
+
+    match /fines/{fineId} {
+      allow read: if isAuthenticated()
+        && (resource.data.userId == request.auth.uid || isAslab());
+      allow create: if isAuthenticated() && validFineCreate(fineId);
+      allow update, delete: if false;
+    }
+
+    // ─── 11. PaymentTransactions Collection (Sprint 4, Dev 4) ───────────────
+    // Hanya ditulis oleh Admin SDK di backend (pembuatan Snap & webhook Midtrans terverifikasi).
+    // Klien hanya boleh membaca transaksi miliknya sendiri atau Aslab/Admin untuk dashboard keuangan.
+
+    match /paymentTransactions/{orderId} {
+      allow read: if isAuthenticated()
+        && (resource.data.userId == request.auth.uid || isAslab());
+      allow write: if false;
+    }
   }
 }
