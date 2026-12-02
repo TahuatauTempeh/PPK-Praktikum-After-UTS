@@ -1,5 +1,4 @@
-import { router, Tabs, usePathname, type Href } from 'expo-router';
-import { useState } from 'react';
+import { router, Tabs, type Href } from 'expo-router';
 import { useWindowDimensions } from 'react-native';
 
 import { TAB_TRANSITION_SPEC, tabSlideInterpolator } from '@/constants/tab-transition';
@@ -11,21 +10,18 @@ import { useTheme } from '@/theme';
 /** Tab Aslab: Dashboard, Lab (hub Manajemen Lab), Peta, dan Profil (keluar, tema, notifikasi). */
 const ASLAB_TABS: readonly AssistantTab[] = ['dashboard', 'lab', 'peta', 'profile'];
 
-const ROUTES: Record<AssistantTab, string> = {
+const ROUTES: Partial<Record<AssistantTab, string>> = {
     dashboard: '/(aslab)/dashboard',
     lab: '/(aslab)/lab',
     peta: '/(aslab)/peta-lab',
     profile: '/(aslab)/akun',
-    asisten: '/(aslab)/dashboard',
-    admin: '/(aslab)/dashboard',
 };
 
-const tabFromPath = (pathname: string): AssistantTab | null => {
-    if (pathname === '/akun') return 'profile';
-    if (pathname === '/lab') return 'lab';
-    if (pathname === '/peta-lab') return 'peta';
-    if (pathname === '/dashboard') return 'dashboard';
-    return null;
+const TAB_BY_ROUTE: Record<string, AssistantTab> = {
+    dashboard: 'dashboard',
+    lab: 'lab',
+    'peta-lab': 'peta',
+    akun: 'profile',
 };
 
 /**
@@ -35,23 +31,23 @@ const tabFromPath = (pathname: string): AssistantTab | null => {
 export default function AslabLayout() {
     const theme = useTheme();
     const { width } = useWindowDimensions();
-    const pathname = usePathname();
-    const current = tabFromPath(pathname);
-    const [active, setActive] = useState<AssistantTab>(current ?? 'dashboard');
-    if (current && current !== active) setActive(current);
 
     return (
         <TabBarInsetProvider>
             <BlurTargetProvider>
                 <Tabs
                     backBehavior="history"
-                    tabBar={() => (
-                        <AssistantNavigation
-                            active={active}
-                            tabs={ASLAB_TABS}
-                            onNavigate={tab => router.navigate(ROUTES[tab] as Href)}
-                        />
-                    )}
+                    tabBar={({ state }) => {
+                        const routeName = state.routes[state.index]?.name ?? 'dashboard';
+                        const active = TAB_BY_ROUTE[routeName] ?? 'dashboard';
+                        return (
+                            <AssistantNavigation
+                                active={active}
+                                tabs={ASLAB_TABS}
+                                onNavigate={tab => router.navigate((ROUTES[tab] ?? '/(aslab)/dashboard') as Href)}
+                            />
+                        );
+                    }}
                     screenOptions={{
                         headerShown: false,
                         sceneStyle: { backgroundColor: theme.colors.background },

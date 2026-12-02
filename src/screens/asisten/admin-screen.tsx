@@ -168,6 +168,7 @@ export function AdminScreen() {
     { label: 'Akun', value: loading || error ? '—' : counts.all },
     { label: 'Praktikan', value: loading || error ? '—' : counts.praktikan },
     { label: 'Asprak', value: loading || error ? '—' : counts.asprak },
+    { label: 'Aslab', value: loading || error ? '—' : counts.aslab },
   ];
 
   const header = (
@@ -352,69 +353,93 @@ export function AdminScreen() {
                             </AssistantText>
                           </View>
 
-                          {canChange(item) ? (
-                              <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={
-                                    asisten
-                                        ? `Jadikan ${item.name} sebagai Praktikan`
-                                        : `Jadikan ${item.name} sebagai Asisten`
-                                  }
-                                  accessibilityState={{ disabled: pending }}
-                                  disabled={pending}
-                                  onPress={() => setConfirmTarget({ user: item })}
-                                  style={({ pressed }) => [
-                                    styles.action,
-                                    {
-                                      backgroundColor: pending
-                                          ? theme.colors.neutralSoft
-                                          : asisten
-                                              ? theme.colors.errorSoft
-                                              : theme.colors.primarySoft,
-                                    },
-                                    pressed && !pending && styles.pressed,
-                                  ]}
-                              >
-                                <AssistantText
-                                    style={[
-                                      styles.actionText,
-                                      {
-                                        color: pending
-                                            ? theme.colors.textSecondary
-                                            : asisten
-                                                ? theme.colors.error
-                                                : theme.colors.primary,
-                                      },
-                                    ]}
-                                >
-                                  {asisten ? 'Jadikan Praktikan' : 'Jadikan Asisten'}
-                                </AssistantText>
-                              </Pressable>
-                          ) : null}
+                          {(canChange(item) || canSetAslab(item)) ? (
+                              <View style={styles.actionsRow}>
+                                {canChange(item) ? (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel={
+                                          asisten
+                                              ? `Jadikan ${item.name} sebagai Praktikan`
+                                              : `Jadikan ${item.name} sebagai Asisten`
+                                        }
+                                        accessibilityState={{ disabled: pending }}
+                                        disabled={pending}
+                                        onPress={() => setConfirmTarget({ user: item })}
+                                        style={({ pressed }) => [
+                                          styles.action,
+                                          {
+                                            backgroundColor: pending
+                                                ? theme.colors.neutralSoft
+                                                : asisten
+                                                    ? theme.colors.errorSoft
+                                                    : theme.colors.primarySoft,
+                                          },
+                                          pressed && !pending && styles.pressed,
+                                        ]}
+                                    >
+                                      <AssistantText
+                                          style={[
+                                            styles.actionText,
+                                            {
+                                              color: pending
+                                                  ? theme.colors.textSecondary
+                                                  : asisten
+                                                      ? theme.colors.error
+                                                      : theme.colors.primary,
+                                            },
+                                          ]}
+                                      >
+                                        {asisten ? 'Jadikan Praktikan' : 'Jadikan Asisten'}
+                                      </AssistantText>
+                                    </Pressable>
+                                ) : null}
 
-                          {canSetAslab(item) ? (
-                              <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={
-                                    item.role === 'aslab'
-                                        ? `Jadikan ${item.name} sebagai Asprak`
-                                        : `Jadikan ${item.name} sebagai Aslab`
-                                  }
-                                  accessibilityState={{ disabled: pending }}
-                                  disabled={pending}
-                                  onPress={() =>
-                                      setConfirmTarget({ user: item, nextRole: item.role === 'aslab' ? 'asprak' : 'aslab' })
-                                  }
-                                  style={({ pressed }) => [
-                                    styles.action,
-                                    { backgroundColor: theme.colors.primarySoft },
-                                    pressed && !pending && styles.pressed,
-                                  ]}
-                              >
-                                <AssistantText style={[styles.actionText, { color: theme.colors.primary }]}>
-                                  {item.role === 'aslab' ? 'Jadikan Asprak' : 'Jadikan Aslab'}
-                                </AssistantText>
-                              </Pressable>
+                                {canSetAslab(item) ? (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel={
+                                          item.role === 'aslab'
+                                              ? `Jadikan ${item.name} sebagai Asprak`
+                                              : `Jadikan ${item.name} sebagai Aslab`
+                                        }
+                                        accessibilityState={{ disabled: pending }}
+                                        disabled={pending}
+                                        onPress={() =>
+                                            setConfirmTarget({
+                                              user: item,
+                                              nextRole: item.role === 'aslab' ? 'asprak' : 'aslab',
+                                            })
+                                        }
+                                        style={({ pressed }) => [
+                                          styles.action,
+                                          {
+                                            backgroundColor: pending
+                                                ? theme.colors.neutralSoft
+                                                : item.role === 'aslab'
+                                                    ? theme.colors.errorSoft
+                                                    : theme.colors.primarySoft,
+                                          },
+                                          pressed && !pending && styles.pressed,
+                                        ]}
+                                    >
+                                      <AssistantText
+                                          style={[
+                                            styles.actionText,
+                                            {
+                                              color: pending
+                                                  ? theme.colors.textSecondary
+                                                  : item.role === 'aslab'
+                                                      ? theme.colors.error
+                                                      : theme.colors.primary,
+                                            },
+                                          ]}
+                                      >
+                                        {item.role === 'aslab' ? 'Jadikan Asprak' : 'Jadikan Aslab'}
+                                      </AssistantText>
+                                    </Pressable>
+                                ) : null}
+                              </View>
                           ) : null}
                         </View>
                     );
@@ -581,7 +606,14 @@ const gaya = (theme: Theme) => StyleSheet.create({
     fontFamily: tokens.fonts.semibold,
   },
   meta: { fontSize: 11, lineHeight: 16 },
+  actionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   action: {
+    flex: 1,
+    minWidth: 140,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',

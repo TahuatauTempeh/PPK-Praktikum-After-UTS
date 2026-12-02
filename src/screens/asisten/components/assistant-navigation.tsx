@@ -45,7 +45,7 @@ export function AssistantNavigation({ active, showAdmin = false, tabs: customTab
   const placed = useRef(false);
   const tabs: readonly AssistantTab[] = customTabs
       ?? (showAdmin ? ['asisten', 'admin', 'profile'] : ['asisten', 'profile']);
-  const tabGap = tabs.length > 2 ? 12 : 52;
+  const tabGap = tabs.length > 3 ? 6 : tabs.length > 2 ? 12 : 52;
   const index = Math.max(0, tabs.indexOf(active));
 
   useEffect(() => {
@@ -117,6 +117,8 @@ export function AssistantNavigation({ active, showAdmin = false, tabs: customTab
                       <AssistantText
                           variant="caption"
                           tone={selected ? 'accent' : 'secondary'}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
                           style={[styles.tabLabel, { color: tint }, selected && styles.bold]}
                       >
                         {LABEL[destination]}

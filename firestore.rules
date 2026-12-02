@@ -193,38 +193,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ─── 4d. Fines Collection (Sprint 4) ────────────────────────────────────
-    // ID dokumen {sessionId}_{userId}. Dibaca pemilik atau Aslab/Admin. Klien hanya boleh
-    // membuat tagihan awal `unpaid` miliknya sendiri saat presensi terlambat; update/delete
-    // (status success/failed) hanya lewat Admin SDK di backend (BR-13, NFR-SEC-03).
-
-    match /fines/{fineId} {
-      allow read: if isAuthenticated()
-        && (resource.data.userId == request.auth.uid || isAslab());
-      allow create: if isAuthenticated()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.sessionId is string
-        && fineId == request.resource.data.sessionId + '_' + request.auth.uid
-        && request.resource.data.attendanceId == fineId
-        && getAfter(/databases/$(database)/documents/attendance/$(fineId)).data.userId == request.auth.uid
-        && request.resource.data.status == 'unpaid'
-        && request.resource.data.latestOrderId == null
-        && request.resource.data.paidAt == null
-        && request.resource.data.amount is int
-        && request.resource.data.amount >= 1000
-        && request.resource.data.amount <= 500000;
-      allow update, delete: if false;
-    }
-
-    // ─── 4e. PaymentTransactions Collection (Sprint 4) ──────────────────────
-    // Dibaca pemilik atau Aslab/Admin; tulis hanya Admin SDK backend.
-
-    match /paymentTransactions/{orderId} {
-      allow read: if isAuthenticated()
-        && (resource.data.userId == request.auth.uid || isAslab());
-      allow write: if false;
-    }
-
     // ─── 5. Attendance Collection (Dev 1 rules / Dev 2 callable) ────────────
     // ID dokumen: {sessionId}_{uid}
     // Aturan pencegahan:

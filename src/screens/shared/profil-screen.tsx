@@ -1,7 +1,7 @@
 /**
  * Profil pengguna: kartu identitas, email akun, dan keluar (UC-12).
- * Satu layar untuk praktikan dan asisten; bahasa visualnya mengikuti sisi praktikan
- * supaya kedua role melihat halaman yang sama.
+ * Satu layar untuk praktikan, asprak, dan aslab; bahasa visualnya mengikuti sisi praktikan
+ * supaya semua peran melihat halaman yang sama.
  */
 
 import React, { useState } from 'react';
@@ -22,12 +22,12 @@ function BarisInfo({ label, nilai }: { label: string; nilai: string }) {
   const theme = useTheme();
 
   return (
-      <View style={styles.baris}>
-        <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>{label}</Text>
-        <Text numberOfLines={2} style={[typography.label, styles.nilai, { color: theme.colors.textPrimary }]}>
-          {nilai}
-        </Text>
-      </View>
+    <View style={styles.baris}>
+      <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>{label}</Text>
+      <Text numberOfLines={2} style={[typography.label, styles.nilai, { color: theme.colors.textPrimary }]}>
+        {nilai}
+      </Text>
+    </View>
   );
 }
 
@@ -41,85 +41,85 @@ export default function ProfilScreen() {
 
   // Admin bukan role terpisah; badge menampilkan status admin, bukan role dasarnya.
   const peran = profile.isAdmin
-      ? 'Admin'
-      : profile.role === 'praktikan'
-          ? 'Praktikan'
-          : profile.role === 'aslab'
-              ? 'Aslab'
-              : 'Asisten';
+    ? 'Admin'
+    : profile.role === 'praktikan'
+      ? 'Praktikan'
+      : profile.role === 'aslab'
+        ? 'Aslab'
+        : 'Asprak';
 
   return (
-      <>
-        <Layar>
-          <KartuProfil
-              nama={profile.name}
-              nomor={profile.nim}
-              peran={peran}
-          />
-
-          <View style={styles.bagian}>
-            <Text style={[typography.eyebrow, { color: theme.colors.textSecondary }]}>INFORMASI AKUN</Text>
-
-            <View
-                style={[
-                  styles.kartuInfo,
-                  { backgroundColor: theme.colors.glassCard, borderColor: theme.colors.glassBorder, boxShadow: theme.colors.shadow },
-                ]}
-            >
-              <BarisInfo label="Email" nilai={profile.email || '—'} />
-            </View>
-          </View>
-
-          <NotificationSettings />
-
-          <View style={styles.bagian}>
-            <Text style={[typography.eyebrow, { color: theme.colors.textSecondary }]}>TAMPILAN</Text>
-
-            <View
-                style={[
-                  styles.kartuInfo,
-                  styles.kartuTema,
-                  { backgroundColor: theme.colors.glassCard, borderColor: theme.colors.glassBorder, boxShadow: theme.colors.shadow },
-                ]}
-            >
-              <View style={styles.barisTampilan}>
-                <Text style={[typography.label, { color: theme.colors.textPrimary }]}>Tema</Text>
-                <PemilihTema nilai={mode} onPilih={setMode} />
-              </View>
-            </View>
-          </View>
-
-          <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Keluar dari akun"
-              accessibilityHint="Membuka konfirmasi untuk keluar dari akun"
-              onPress={() => setKonfirmasi(true)}
-              style={({ pressed }) => [
-                styles.keluar,
-                // Mengikuti isian tombol konfirmasi ConfirmModal, bukan palet praktikan.
-                { backgroundColor: theme.colors.errorFill },
-                pressed && styles.ditekan,
-              ]}
-          >
-            <Text style={[typography.label, { color: theme.colors.onError }]}>Keluar</Text>
-            <Ikon nama="keluar" ukuran={18} warna={theme.colors.onError} />
-          </Pressable>
-        </Layar>
-
-        <ConfirmModal
-            visible={konfirmasi}
-            title="Keluar?"
-            message="Anda akan keluar dari akun ini."
-            confirmText="Ya"
-            cancelText="Batal"
-            confirmColor="danger"
-            onConfirm={() => {
-              setKonfirmasi(false);
-              void signOut();
-            }}
-            onCancel={() => setKonfirmasi(false)}
+    <>
+      <Layar>
+        <KartuProfil
+          nama={profile.name}
+          nomor={profile.nim}
+          peran={peran}
         />
-      </>
+
+        <View style={styles.bagian}>
+          <Text style={[typography.eyebrow, { color: theme.colors.textSecondary }]}>INFORMASI AKUN</Text>
+
+          <View
+            style={[
+              styles.kartuInfo,
+              { backgroundColor: theme.colors.glassCard, borderColor: theme.colors.glassBorder, boxShadow: theme.colors.shadow },
+            ]}
+          >
+            <BarisInfo label="Email" nilai={profile.email || '—'} />
+          </View>
+        </View>
+
+        <NotificationSettings />
+
+        <View style={styles.bagian}>
+          <Text style={[typography.eyebrow, { color: theme.colors.textSecondary }]}>TAMPILAN</Text>
+
+          <View
+            style={[
+              styles.kartuInfo,
+              styles.kartuTema,
+              { backgroundColor: theme.colors.glassCard, borderColor: theme.colors.glassBorder, boxShadow: theme.colors.shadow },
+            ]}
+          >
+            <View style={styles.barisTampilan}>
+              <Text style={[typography.label, { color: theme.colors.textPrimary }]}>Tema</Text>
+              <PemilihTema nilai={mode} onPilih={setMode} />
+            </View>
+          </View>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Keluar dari akun"
+          accessibilityHint="Membuka konfirmasi untuk keluar dari akun"
+          onPress={() => setKonfirmasi(true)}
+          style={({ pressed }) => [
+            styles.keluar,
+            // Mengikuti isian tombol konfirmasi ConfirmModal, bukan palet praktikan.
+            { backgroundColor: theme.colors.errorFill },
+            pressed && styles.ditekan,
+          ]}
+        >
+          <Text style={[typography.label, { color: theme.colors.onError }]}>Keluar</Text>
+          <Ikon nama="keluar" ukuran={18} warna={theme.colors.onError} />
+        </Pressable>
+      </Layar>
+
+      <ConfirmModal
+        visible={konfirmasi}
+        title="Keluar?"
+        message="Anda akan keluar dari akun ini."
+        confirmText="Ya"
+        cancelText="Batal"
+        confirmColor="danger"
+        onConfirm={() => {
+          setKonfirmasi(false);
+          void signOut();
+        }}
+        onCancel={() => setKonfirmasi(false)}
+      />
+    </>
   );
 }
 

@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { useAuth } from '@/context/auth-context';
+import { listenCourses } from '@/lib/course-service';
+import { filterManagedLabs } from '@/lib/dashboard-aggregator';
 import { formatDistanceMeters } from '@/lib/geo';
+import { resolveLabPolicy } from '@/lib/laboratory-policy';
 import { listenLaboratories, setLaboratoryActive } from '@/lib/laboratory-service';
 import { tokens, useTheme, useThemedStyles, type Theme } from '@/theme';
-import { type Laboratory } from '@/types';
+import { type Course, type Laboratory } from '@/types';
 
 import { AssistantScreen } from '../components/assistant-screen';
 import { AssistantText } from '../components/assistant-text';
@@ -22,7 +26,9 @@ type Props = {
 export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
     const theme = useTheme();
     const styles = useThemedStyles(gaya);
+    const { profile } = useAuth();
     const [labs, setLabs] = useState<Laboratory[]>([]);
+    const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [search, setSearch] = useState('');
@@ -46,13 +52,25 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
         []
     );
 
+    useEffect(() => listenCourses(setCourses), []);
+
+    const managedLabs = useMemo(
+        () => filterManagedLabs(labs, courses, profile),
+        [labs, courses, profile]
+    );
+
+    const courseById = useMemo(
+        () => new Map(courses.map(course => [course.id, course])),
+        [courses]
+    );
+
     const visible = useMemo(() => {
         const keyword = search.trim().toLowerCase();
-        if (!keyword) return labs;
-        return labs.filter(
+        if (!keyword) return managedLabs;
+        return managedLabs.filter(
             item => item.name.toLowerCase().includes(keyword) || item.code.toLowerCase().includes(keyword)
         );
-    }, [labs, search]);
+    }, [managedLabs, search]);
 
     async function confirmToggle() {
         if (!toggleTarget || toggling) return;
@@ -86,7 +104,7 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
                         Laboratorium
                     </AssistantText>
                     <AssistantText variant="caption" style={styles.heroSubtitle}>
-                        {labs.length} laboratorium terdaftar
+                        {managedLabs.length} laboratorium terdaftar
                     </AssistantText>
                 </View>
                 <Pressable
@@ -140,14 +158,14 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
                 </View>
             )}
 
-            {!loading && !loadError && labs.length === 0 && (
+            {!loading && !loadError && managedLabs.length === 0 && (
                 <View style={styles.stateCard}>
                     <View style={styles.emptyIcon}>
                         <ScheduleIcon name="pin" size={32} tintColor={theme.colors.primary} />
                     </View>
                     <AssistantText style={styles.stateTitle}>Belum ada laboratorium</AssistantText>
                     <AssistantText tone="secondary" style={styles.centerText}>
-                        Tambahkan laboratorium beserta koordinat dan radius agar presensi dapat divalidasi.
+                        Tambahkan laboratorium pada mata kuliah yang kamu ampu agar presensi dapat divalidasi.
                     </AssistantText>
                     <Pressable
                         accessibilityRole="button"
@@ -158,7 +176,7 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
                 </View>
             )}
 
-            {!loading && !loadError && labs.length > 0 && visible.length === 0 && (
+            {!loading && !loadError && managedLabs.length > 0 && visible.length === 0 && (
                 <View style={styles.stateCard}>
                     <AssistantText style={styles.stateTitle}>Tidak ditemukan</AssistantText>
                     <AssistantText tone="secondary" style={styles.centerText}>
@@ -169,11 +187,15 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
 
             {!loading && !loadError && visible.length > 0 && (
                 <View style={styles.list}>
-                    {visible.map(item => (
+                    {visible.map(item => {
+                        const course = item.courseId ? courseById.get(item.courseId) : undefined;
+                        const policy = resolveLabPolicy(item);
+                        return (
                         <View key={item.id} style={[styles.card, !item.isActive && styles.cardInactive]}>
                             <View style={styles.cardTopRow}>
                                 <AssistantText variant="caption" tone="accent" style={styles.codeText}>
                                     {item.code}
+                                    {course ? ` · ${course.code} ${course.name}` : ''}
                                 </AssistantText>
                                 <View style={[styles.statusBadge, item.isActive && styles.activeBadge]}>
                                     <AssistantText
@@ -198,6 +220,9 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
                                     Radius {formatDistanceMeters(item.radiusMeters)}
                                 </AssistantText>
                             </View>
+                            <AssistantText variant="caption" tone="secondary">
+                                Toleransi {policy.gracePeriodMinutes} menit · Denda Rp{policy.lateFineAmount.toLocaleString('id-ID')}
+                            </AssistantText>
                             <AssistantText variant="caption" tone="secondary">
                                 {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
                             </AssistantText>
@@ -230,7 +255,8 @@ export default function LabListScreen({ onBack, onAdd, onEdit }: Props) {
                                 </Pressable>
                             </View>
                         </View>
-                    ))}
+                        );
+                    })}
                 </View>
             )}
 

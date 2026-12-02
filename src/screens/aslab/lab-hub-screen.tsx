@@ -1,8 +1,10 @@
 import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { useAuth } from '@/context/auth-context';
 import { AssistantScreen } from '@/screens/asisten/components/assistant-screen';
 import { AssistantText } from '@/screens/asisten/components/assistant-text';
+import { AssistantTopBar } from '@/screens/asisten/components/assistant-top-bar';
 import { MenuBlock } from '@/screens/asisten/components/menu-block';
 import type { ScheduleIconName } from '@/screens/asisten/components/schedule-icon';
 import { tokens, useThemedStyles, type Theme } from '@/theme';
@@ -21,12 +23,26 @@ const HUB_ITEMS: HubItem[] = [
 
 const menuGap = 10;
 
-/** Hub Manajemen Lab untuk Aslab (PRD S4 8.1: /aslab/lab). */
+/** Hub Manajemen Lab untuk Aslab (PRD S4 8.1: /(aslab)/lab). */
 export default function LabHubScreen() {
     const styles = useThemedStyles(gaya);
+    const { profile } = useAuth();
+    // Admin yang masuk lewat menu Lab di /asisten tetap butuh tombol kembali ke area Asisten/Admin.
+    const showAdminBack = profile?.isAdmin === true;
 
     return (
         <AssistantScreen
+            header={
+                showAdminBack ? (
+                    <AssistantTopBar
+                        title="Manajemen Lab"
+                        onBack={() => {
+                            if (router.canGoBack()) router.back();
+                            else router.replace('/asisten');
+                        }}
+                    />
+                ) : undefined
+            }
             edges={['top', 'left', 'right']}>
             <AssistantText variant="pageTitle" accessibilityRole="header" style={styles.pageTitle}>
                 Manajemen Lab

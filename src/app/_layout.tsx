@@ -19,7 +19,7 @@ import { SessionProvider } from '@/context/session-context';
 import { ThemePreferenceProvider } from '@/context/theme-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { missingFirebaseEnvKeys } from '@/lib/firebase/app';
-import { canManageLabs, homeHrefFor, isStaffRole } from '@/lib/roles';
+import { canManageLabs, canRunSessions, homeHrefFor } from '@/lib/roles';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -119,8 +119,8 @@ function RootNavigator() {
             </Stack.Protected>
 
             <Stack.Protected
-                guard={isStaffRole(profile?.role)}
-                redirectTo={profile?.role === 'praktikan' ? '/(praktikan)' : '/login'}
+                guard={canRunSessions(profile)}
+                redirectTo={homeHrefFor(profile)}
             >
                 <Stack.Screen name="asisten/(tabs)" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="asisten/sesi/[id]" options={{ animation: 'slide_from_right' }} />

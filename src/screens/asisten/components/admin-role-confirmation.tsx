@@ -60,7 +60,7 @@ export function AdminRoleConfirmation({ target, nextRole, onCancel, onConfirm }:
               <View style={styles.target}>
                 <AssistantText style={styles.targetName}>{target.name}</AssistantText>
                 <AssistantText variant="caption" tone="secondary">
-                  {target.email}
+                  {target.nim ? `${target.nim} · ` : ''}{target.email}
                 </AssistantText>
                 <AssistantText variant="caption" tone="secondary">
                   {currentLabel} → {nextLabel}
@@ -70,6 +70,7 @@ export function AdminRoleConfirmation({ target, nextRole, onCancel, onConfirm }:
               <View style={styles.actions}>
                 <Pressable
                     accessibilityRole="button"
+                    accessibilityLabel={`Jadikan ${target.name} sebagai ${nextLabel}`}
                     onPress={() => closeSheet(onConfirm)}
                     style={({ pressed }) => [
                       styles.button,

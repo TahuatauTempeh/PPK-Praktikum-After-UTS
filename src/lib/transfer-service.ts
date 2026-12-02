@@ -146,11 +146,27 @@ export async function transferMembers(
                     updatedAt: serverTimestamp(),
                     updatedBy: actorUid,
                 });
+                logActionInBatch(
+                    batch,
+                    'UPDATE',
+                    COLLECTIONS.laboratories,
+                    from.id,
+                    { aslabIdMember: member.userId },
+                    { aslabIdMember: null }
+                );
                 batch.update(doc(db, COLLECTIONS.laboratories, to.id), {
                     aslabIds: arrayUnion(member.userId),
                     updatedAt: serverTimestamp(),
                     updatedBy: actorUid,
                 });
+                logActionInBatch(
+                    batch,
+                    'UPDATE',
+                    COLLECTIONS.laboratories,
+                    to.id,
+                    { aslabIdMember: null },
+                    { aslabIdMember: member.userId }
+                );
             }
 
             logActionInBatch(
