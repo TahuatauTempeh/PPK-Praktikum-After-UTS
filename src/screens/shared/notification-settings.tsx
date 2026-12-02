@@ -7,72 +7,25 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { StatusBadge, type StatusTone } from '@/components/StatusBadge';
 import { useNotifications } from '@/context/notification-context';
 import { Ikon } from '@/screens/praktikan/components/ikon';
 import { radius, typography, useTheme } from '@/theme';
 import type { NotificationStatus } from '@/types';
 
-interface StatusConfig {
-  label: string;
-  dotColor: string;
-  badgeBg: string;
-  textColor: string;
-}
+const STATUS_BADGE: Record<NotificationStatus, { label: string; tone: StatusTone }> = {
+  granted: { label: 'Aktif', tone: 'success' },
+  blocked: { label: 'Ditolak', tone: 'error' },
+  unsupported: { label: 'Tidak didukung', tone: 'neutral' },
+  error: { label: 'Gagal', tone: 'error' },
+  requesting: { label: 'Memeriksa...', tone: 'primary' },
+  denied: { label: 'Belum diizinkan', tone: 'neutral' },
+  idle: { label: 'Belum diizinkan', tone: 'neutral' },
+};
 
 export function NotificationSettings(): React.JSX.Element {
   const theme = useTheme();
   const { status, enableNotifications, openSettings, refresh } = useNotifications();
-
-  const getStatusConfig = (s: NotificationStatus): StatusConfig => {
-    switch (s) {
-      case 'granted':
-        return {
-          label: 'Aktif',
-          dotColor: theme.colors.success,
-          badgeBg: theme.colors.successSoft,
-          textColor: theme.colors.success,
-        };
-      case 'blocked':
-        return {
-          label: 'Ditolak',
-          dotColor: theme.colors.error,
-          badgeBg: theme.colors.errorSoft,
-          textColor: theme.colors.error,
-        };
-      case 'unsupported':
-        return {
-          label: 'Tidak didukung',
-          dotColor: theme.colors.iconMuted,
-          badgeBg: theme.colors.neutralSoft,
-          textColor: theme.colors.textSecondary,
-        };
-      case 'error':
-        return {
-          label: 'Gagal',
-          dotColor: theme.colors.error,
-          badgeBg: theme.colors.errorSoft,
-          textColor: theme.colors.error,
-        };
-      case 'requesting':
-        return {
-          label: 'Memeriksa...',
-          dotColor: theme.colors.primary,
-          badgeBg: theme.colors.primarySoft,
-          textColor: theme.colors.primary,
-        };
-      case 'denied':
-      case 'idle':
-      default:
-        return {
-          label: 'Belum diizinkan',
-          dotColor: theme.colors.iconMuted,
-          badgeBg: theme.colors.neutralSoft,
-          textColor: theme.colors.textSecondary,
-        };
-    }
-  };
-
-  const statusConfig = getStatusConfig(status);
 
   return (
     <View style={styles.bagian}>
@@ -90,12 +43,7 @@ export function NotificationSettings(): React.JSX.Element {
       >
         <View style={styles.baris}>
           <Text style={[typography.label, { color: theme.colors.textPrimary }]}>Status</Text>
-          <View style={[styles.badge, { backgroundColor: statusConfig.badgeBg }]}>
-            <View style={[styles.dot, { backgroundColor: statusConfig.dotColor }]} />
-            <Text style={[typography.caption, { color: statusConfig.textColor, fontWeight: '600' }]}>
-              {statusConfig.label}
-            </Text>
-          </View>
+          <StatusBadge {...STATUS_BADGE[status]} />
         </View>
 
         <View style={styles.keteranganBox}>
@@ -187,19 +135,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 32,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
   },
   keteranganBox: {
     paddingVertical: 2,

@@ -12,7 +12,7 @@ import { Kosong } from '@/screens/praktikan/components/kosong';
 import { Layar } from '@/screens/praktikan/components/layar';
 import { SesiCard } from '@/screens/praktikan/components/sesi-card';
 import { useUserPraktikan } from '@/screens/praktikan/guard';
-import { bukaDetailSesi, bukaJadwal } from '@/screens/praktikan/navigasi';
+import { bukaDetailSesi, bukaJadwal, bukaPresensi } from '@/screens/praktikan/navigasi';
 import { ringkasRiwayat } from '@/screens/praktikan/selectors';
 import { usePraktikanSchedule } from '@/screens/praktikan/use-praktikan-schedule';
 import { typography, useTheme } from '@/theme';
@@ -66,6 +66,7 @@ export default function RiwayatScreen() {
                 session={session}
                 record={record}
                 onPress={() => bukaDetailSesi(session.id)}
+                onPresensi={() => bukaPresensi(session.id)}
               />
             ))}
             {ringkas.baris.length === 0 ? (

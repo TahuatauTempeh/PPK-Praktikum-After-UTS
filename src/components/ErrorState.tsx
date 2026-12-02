@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { spacing, useTheme } from '@/theme';
+import { radius, spacing, typography, useTheme } from '@/theme';
 
 interface ErrorStateProps {
   title?: string;
@@ -71,36 +71,29 @@ const styles = StyleSheet.create({
     fontSize: 40,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
+    ...typography.sectionHeading,
     textAlign: 'center',
   },
   message: {
-    fontSize: 14,
-    fontWeight: '500',
+    ...typography.body,
     textAlign: 'center',
-    lineHeight: 20,
   },
   button: {
     marginTop: spacing.sm,
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.page,
-    paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  buttonText: typography.label,
   secondaryButton: {
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: radius.button,
     borderWidth: 1,
     paddingHorizontal: spacing.page,
-    paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  secondaryText: typography.label,
 });
