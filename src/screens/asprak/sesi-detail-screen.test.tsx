@@ -110,6 +110,23 @@ it('menampilkan empat status presensi, batas tepat waktu, dan denda', async () =
   expect(screen.getByText('Belum presensi')).toBeTruthy();
 });
 
+it('sesi ditutup menandai praktikan yang belum presensi sebagai Tidak Hadir', async () => {
+  siapkan({ ...SESI, status: 'closed' }, [
+    {
+      id: 's1_p2', userId: 'p2', userName: 'Bima', attendanceStatus: 'present_late', lateMinutes: 7,
+      fineId: 's1_p2', recordedAt: '2026-12-01T01:22:00.000Z',
+    },
+  ]);
+
+  await render(<SesiDetailScreen sessionId="s1" onBack={jest.fn()} />);
+
+  expect(screen.getByLabelText(/^Tidak Hadir: \d+$/)).toBeTruthy();
+  expect(screen.queryByLabelText(/^Belum Hadir/)).toBeNull();
+  expect(screen.getAllByText('Tidak presensi sampai sesi ditutup').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Belum presensi')).toBeNull();
+  expect(screen.getByLabelText('Terlambat: 1')).toBeTruthy();
+});
+
 it('menutup sesi lewat konfirmasi dan menampilkan hasilnya', async () => {
   siapkan(SESI);
   await render(<SesiDetailScreen sessionId="s1" onBack={jest.fn()} />);

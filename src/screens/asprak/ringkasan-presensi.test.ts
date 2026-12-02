@@ -1,4 +1,4 @@
-import { LABEL_STATUS, ringkasPresensi } from './ringkasan-presensi';
+import { LABEL_STATUS, labelStatus, ringkasPresensi } from './ringkasan-presensi';
 
 const PESERTA = [
   { userId: 'p1', userName: 'Ayu' },
@@ -54,5 +54,12 @@ describe('ringkasPresensi', () => {
       excused: 'Izin (Bebas Denda)',
       belum: 'Belum Hadir',
     });
+  });
+
+  it('belum presensi menjadi Tidak Hadir setelah sesi ditutup', () => {
+    expect(labelStatus('belum', false)).toBe('Belum Hadir');
+    expect(labelStatus('belum', true)).toBe('Tidak Hadir');
+    expect(labelStatus('present_late', true)).toBe('Terlambat');
+    expect(labelStatus('excused', true)).toBe('Izin (Bebas Denda)');
   });
 });

@@ -52,6 +52,11 @@ export const LABEL_STATUS: Record<StatusBaris, string> = {
   belum: 'Belum Hadir',
 };
 
+/** Setelah sesi ditutup, praktikan yang belum presensi sudah pasti tidak hadir. */
+export function labelStatus(status: StatusBaris, sesiDitutup: boolean): string {
+  return status === 'belum' && sesiDitutup ? 'Tidak Hadir' : LABEL_STATUS[status];
+}
+
 const URUTAN: Record<StatusBaris, number> = {
   present_late: 0,
   present_on_time: 1,

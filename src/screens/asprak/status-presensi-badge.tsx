@@ -3,14 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { AssistantText } from '@/screens/asisten/components/assistant-text';
 import { tokens, useThemedStyles, type Theme } from '@/theme';
 
-import { LABEL_STATUS, type StatusBaris } from './ringkasan-presensi';
+import { labelStatus, type StatusBaris } from './ringkasan-presensi';
 
 /** Badge status presensi. Selalu berupa teks; warna hanya penguat (NFR-A11Y-01). */
-export function StatusPresensiBadge({ status }: { status: StatusBaris }) {
+export function StatusPresensiBadge({ status, sesiDitutup = false }: { status: StatusBaris; sesiDitutup?: boolean }) {
   const styles = useThemedStyles(gaya);
   return (
     <View style={[styles.badge, styles[status]]}>
-      <AssistantText style={[styles.text, styles[`${status}Text`]]}>{LABEL_STATUS[status]}</AssistantText>
+      <AssistantText style={[styles.text, styles[`${status}Text`]]}>{labelStatus(status, sesiDitutup)}</AssistantText>
     </View>
   );
 }

@@ -18,7 +18,7 @@ import { formatJamWIB } from '@/screens/praktikan/format';
 import { tokens, useTheme, useThemedStyles, type Theme } from '@/theme';
 import type { Enrollment, Fine } from '@/types';
 
-import { LABEL_STATUS, ringkasPresensi, type BarisPresensi } from './ringkasan-presensi';
+import { labelStatus, ringkasPresensi, type BarisPresensi } from './ringkasan-presensi';
 import { StatusPresensiBadge } from './status-presensi-badge';
 
 type Props = { sessionId: string; onBack: () => void };
@@ -26,8 +26,13 @@ type Props = { sessionId: string; onBack: () => void };
 const LABEL_SESI = { scheduled: 'Belum dibuka', open: 'Dibuka', closed: 'Ditutup' } as const;
 
 /** Keterangan di kanan baris presensi: jam masuk, atau menit terlambat beserta dendanya. */
-function keterangan(baris: BarisPresensi, denda: Map<string, Fine>, nominalSesi: number | undefined): string {
-  if (baris.status === 'belum') return 'Belum presensi';
+function keterangan(
+  baris: BarisPresensi,
+  denda: Map<string, Fine>,
+  nominalSesi: number | undefined,
+  sesiDitutup: boolean
+): string {
+  if (baris.status === 'belum') return sesiDitutup ? 'Tidak presensi sampai sesi ditutup' : 'Belum presensi';
   if (baris.status === 'excused') return 'Tidak hadir, bebas denda';
   const iso = toIsoString(baris.recordedAt);
   const jam = iso ? formatAttendanceTime(iso) : 'Menunggu server';
@@ -99,6 +104,7 @@ export default function SesiDetailScreen({ sessionId, onBack }: Props) {
   }
 
   const status = session.status;
+  const ditutup = status === 'closed';
   const tanggal = tanggalSesi(session.date);
   const batasIso = toIsoString(session.lateAfter);
   const statistik = [
@@ -172,9 +178,9 @@ export default function SesiDetailScreen({ sessionId, onBack }: Props) {
 
           <View style={styles.stats} accessibilityLiveRegion="polite">
             {statistik.map((item) => (
-              <View key={item.kunci} style={styles.stat} accessible accessibilityLabel={`${LABEL_STATUS[item.kunci]}: ${item.nilai}`}>
+              <View key={item.kunci} style={styles.stat} accessible accessibilityLabel={`${labelStatus(item.kunci, ditutup)}: ${item.nilai}`}>
                 <AssistantText variant="numeric">{item.nilai}</AssistantText>
-                <AssistantText variant="caption" tone="secondary">{LABEL_STATUS[item.kunci]}</AssistantText>
+                <AssistantText variant="caption" tone="secondary">{labelStatus(item.kunci, ditutup)}</AssistantText>
               </View>
             ))}
           </View>
@@ -196,10 +202,10 @@ export default function SesiDetailScreen({ sessionId, onBack }: Props) {
                     <View style={styles.personIdentity}>
                       <AssistantText style={styles.personName}>{baris.userName || 'Praktikan'}</AssistantText>
                       <AssistantText variant="caption" tone="secondary">
-                        {keterangan(baris, dendaPerId, session.lateFineAmount)}
+                        {keterangan(baris, dendaPerId, session.lateFineAmount, ditutup)}
                       </AssistantText>
                     </View>
-                    <StatusPresensiBadge status={baris.status} />
+                    <StatusPresensiBadge status={baris.status} sesiDitutup={ditutup} />
                   </View>
                 ))}
               </View>
