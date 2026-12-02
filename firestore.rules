@@ -358,7 +358,7 @@ service cloud.firestore {
         && d.updatedAt == request.time
         && exists(sesiPath)
         && get(sesiPath).data.status == 'open'
-        && existsAfter(/databases/$(database)/documents/attendance/$(fineId));
+        && exists(/databases/$(database)/documents/attendance/$(fineId));
     }
 
     match /fines/{fineId} {
