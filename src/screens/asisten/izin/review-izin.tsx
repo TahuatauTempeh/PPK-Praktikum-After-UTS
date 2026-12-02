@@ -29,10 +29,16 @@ export default function ReviewIzin({ id, onBack }: Props) {
   const theme = useTheme();
   const styles = useThemedStyles(gaya);
   const { profile } = useAuth();
-  const { sessions, keadaan: keadaanSesi } = useSesiIzin();
+  const { sessions, keadaan: keadaanSesi, terbatas, ulangi } = useSesiIzin();
   const [request, setRequest] = useState<PermissionRequest | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [memuatIzin, setLoading] = useState(true);
+  const [galatIzin, setError] = useState<string | null>(null);
+  // Asprak hanya meninjau izin di sesinya (FR-ASPRAK-04); tombol baru muncul setelah sesi dicek.
+  const loading = memuatIzin || (terbatas && keadaanSesi === 'memuat');
+  const error =
+    galatIzin ?? (terbatas && keadaanSesi === 'galat' ? 'Daftar sesi kamu gagal dimuat.' : null);
+  const bukanSesiSaya =
+    terbatas && keadaanSesi === 'siap' && request !== null && !sessions.some(item => item.id === request.sessionId);
   const [retryKey, setRetryKey] = useState(0);
   const [note, setNote] = useState('');
   const [confirmation, setConfirmation] = useState<'approved' | 'rejected' | null>(null);
@@ -68,7 +74,7 @@ export default function ReviewIzin({ id, onBack }: Props) {
     </View>
   );
 
-  if (loading || error || !request) {
+  if (loading || error || !request || bukanSesiSaya) {
     return (
       <AssistantScreen edges={['top', 'left', 'right', 'bottom']}>
         {header}
@@ -79,12 +85,22 @@ export default function ReviewIzin({ id, onBack }: Props) {
           </View>
         ) : (
           <View style={styles.empty} accessibilityRole={error ? 'alert' : undefined}>
-            <AssistantText style={styles.emptyTitle}>{error ? 'Gagal memuat izin' : 'Izin tidak ditemukan'}</AssistantText>
+            <AssistantText style={styles.emptyTitle}>
+              {error ? 'Gagal memuat izin' : bukanSesiSaya ? 'Bukan sesi kamu' : 'Izin tidak ditemukan'}
+            </AssistantText>
             <AssistantText tone="secondary" style={styles.center}>
-              {error ?? 'Izin ini tidak tersedia. Kembali ke daftar untuk memilih izin lain.'}
+              {error ??
+                (bukanSesiSaya
+                  ? 'Izin ini untuk sesi Asprak lain, jadi hanya penanggung jawab sesinya yang bisa meninjau.'
+                  : 'Izin ini tidak tersedia. Kembali ke daftar untuk memilih izin lain.')}
             </AssistantText>
             <Pressable accessibilityRole="button"
-              onPress={error ? () => { setLoading(true); setError(null); setRetryKey(value => value + 1); } : onBack}
+              onPress={error ? () => {
+                setLoading(true);
+                setError(null);
+                setRetryKey(value => value + 1);
+                if (keadaanSesi === 'galat') ulangi();
+              } : onBack}
               style={({ pressed }) => [styles.button, styles.primary, pressed && styles.pressed]}>
               <AssistantText variant="label" style={styles.white}>{error ? 'Coba lagi' : 'Kembali ke daftar izin'}</AssistantText>
             </Pressable>

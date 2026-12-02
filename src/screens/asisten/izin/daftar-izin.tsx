@@ -40,10 +40,15 @@ type Props = { onBack: () => void; onOpen: (id: string) => void };
 export default function DaftarIzin({ onBack, onOpen }: Props) {
   const theme = useTheme();
   const styles = useThemedStyles(gaya);
-  const { sessions, keadaan: keadaanSesi } = useSesiIzin();
-  const [requests, setRequests] = useState<PermissionRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { sessions, keadaan: keadaanSesi, terbatas, saringMilikSaya, ulangi } = useSesiIzin();
+  const [semuaIzin, setRequests] = useState<PermissionRequest[]>([]);
+  const [memuatIzin, setLoading] = useState(true);
+  const [galatIzin, setError] = useState<string | null>(null);
+  // Asprak hanya melihat izin di sesinya (FR-ASPRAK-04), jadi daftar sesi wajib siap dulu.
+  const requests = useMemo(() => saringMilikSaya(semuaIzin), [saringMilikSaya, semuaIzin]);
+  const loading = memuatIzin || (terbatas && keadaanSesi === 'memuat');
+  const error =
+    galatIzin ?? (terbatas && keadaanSesi === 'galat' ? 'Daftar sesi kamu gagal dimuat.' : null);
   const [retryKey, setRetryKey] = useState(0);
   const [filter, setFilter] = useState<Filter>('pending');
 
@@ -147,6 +152,7 @@ export default function DaftarIzin({ onBack, onOpen }: Props) {
                 setLoading(true);
                 setError(null);
                 setRetryKey((value) => value + 1);
+                if (keadaanSesi === 'galat') ulangi();
               }}
               style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
             >

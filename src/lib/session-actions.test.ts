@@ -6,8 +6,10 @@ import { logActionInBatch } from '@/lib/firebase/audit';
 import {
   bolehKelolaSesi,
   closeSession,
+  hanyaSesiSendiri,
   listenSessionsByAsprak,
   openSession,
+  pemanggilDari,
   type FirestoreSession,
 } from './session-actions';
 
@@ -232,6 +234,25 @@ describe('bolehKelolaSesi', () => {
     expect(bolehKelolaSesi(sesi, { uid: 'asprak-2', role: 'asprak' })).toBe(false);
     expect(bolehKelolaSesi(sesi, { uid: 'x', role: 'aslab' })).toBe(true);
     expect(bolehKelolaSesi(sesi, { uid: 'x', role: 'asprak', isAdmin: true })).toBe(true);
+  });
+});
+
+describe('hanyaSesiSendiri dan pemanggilDari', () => {
+  it('hanya Asprak tanpa isAdmin yang dibatasi ke sesinya', () => {
+    expect(hanyaSesiSendiri({ uid: 'a', role: 'asprak' })).toBe(true);
+    expect(hanyaSesiSendiri({ uid: 'a', role: 'asprak', isAdmin: true })).toBe(false);
+    expect(hanyaSesiSendiri({ uid: 'a', role: 'aslab' })).toBe(false);
+    expect(hanyaSesiSendiri({ uid: 'a', role: 'admin' })).toBe(false);
+    expect(hanyaSesiSendiri(undefined)).toBe(false);
+  });
+
+  it('membentuk pemanggil dari profil login', () => {
+    expect(pemanggilDari({ id: 'u1', role: 'asprak', isAdmin: false })).toEqual({
+      uid: 'u1',
+      role: 'asprak',
+      isAdmin: false,
+    });
+    expect(pemanggilDari(null)).toBeUndefined();
   });
 });
 

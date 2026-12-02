@@ -85,13 +85,25 @@ export function penanggungJawabSesi(
   return [...new Set(ids)];
 }
 
+/** Identitas pemanggil dari profil login; undefined selama profil belum dimuat. */
+export function pemanggilDari(
+  profile: { id: string; role: UserRole; isAdmin?: boolean } | null | undefined
+): PemanggilSesi | undefined {
+  return profile ? { uid: profile.id, role: profile.role, isAdmin: profile.isAdmin } : undefined;
+}
+
+/** Asprak hanya melihat dan mengelola sesinya sendiri (FR-ASPRAK-01); Aslab dan Admin melihat semua. */
+export function hanyaSesiSendiri(pemanggil: PemanggilSesi | undefined): boolean {
+  if (!pemanggil) return false;
+  return !(pemanggil.isAdmin || pemanggil.role === 'admin' || pemanggil.role === 'aslab');
+}
+
 /** Asprak hanya boleh mengelola sesinya sendiri; Aslab dan Admin boleh semua. */
 export function bolehKelolaSesi(
   session: Pick<FirestoreSession, 'asprakIds' | 'assistantId'>,
   pemanggil: PemanggilSesi | undefined
 ): boolean {
-  if (!pemanggil) return true;
-  if (pemanggil.isAdmin || pemanggil.role === 'admin' || pemanggil.role === 'aslab') return true;
+  if (!pemanggil || !hanyaSesiSendiri(pemanggil)) return true;
   return penanggungJawabSesi(session).includes(pemanggil.uid);
 }
 

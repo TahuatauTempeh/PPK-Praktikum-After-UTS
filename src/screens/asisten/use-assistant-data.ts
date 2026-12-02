@@ -7,9 +7,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { useAuth } from '@/context/auth-context';
 import { listenAllAttendance, type AttendanceDoc } from '@/lib/attendance-service';
 import { listenAllClasses } from '@/lib/class-service';
 import { listenAllEnrollments } from '@/lib/enrollment-service';
+import { bolehKelolaSesi, hanyaSesiSendiri, pemanggilDari } from '@/lib/session-actions';
 import { useFirestoreSchedule } from '@/lib/useSessionFirestore';
 import type { Enrollment } from '@/types';
 
@@ -57,7 +59,8 @@ function useClassNames() {
 }
 
 function useAssistantData() {
-  const { firestoreSessions, loading, error: scheduleError } = useFirestoreSchedule();
+  const { profile } = useAuth();
+  const { firestoreSessions: semuaSesi, loading, error: scheduleError } = useFirestoreSchedule();
   const { names, error: classError } = useClassNames();
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [attendanceDocs, setAttendanceDocs] = useState<AttendanceDoc[]>([]);
@@ -72,6 +75,14 @@ function useAssistantData() {
     };
   }, []);
 
+  // Sprint 4 (FR-ASPRAK-01): Asprak hanya melihat sesi tanggung jawabnya di jadwal dan rekap.
+  const pemanggil = useMemo(() => pemanggilDari(profile), [profile]);
+  const terbatas = hanyaSesiSendiri(pemanggil);
+  const firestoreSessions = useMemo(
+    () => (terbatas ? semuaSesi.filter((sesi) => bolehKelolaSesi(sesi, pemanggil)) : semuaSesi),
+    [semuaSesi, pemanggil, terbatas],
+  );
+
   const sessions = useMemo(() => {
     const rosterBySession = new Map(
       buildAssistantSessions(firestoreSessions, enrollments).map(
@@ -84,10 +95,11 @@ function useAssistantData() {
     }));
   }, [firestoreSessions, enrollments, names]);
 
-  const attendance = useMemo(
-    () => buildAssistantAttendance(attendanceDocs),
-    [attendanceDocs],
-  );
+  const attendance = useMemo(() => {
+    if (!terbatas) return buildAssistantAttendance(attendanceDocs);
+    const idSesi = new Set(firestoreSessions.map((sesi) => sesi.id));
+    return buildAssistantAttendance(attendanceDocs.filter((item) => idSesi.has(item.sessionId)));
+  }, [attendanceDocs, firestoreSessions, terbatas]);
 
   return {
     sessions,
