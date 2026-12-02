@@ -114,6 +114,13 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      EXPO_PUBLIC_FIREBASE_API_KEY: demo-api-key
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-ppk-e2e.firebaseapp.com
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-ppk-e2e
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: demo-ppk-e2e.appspot.com
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: 1234567890
+      EXPO_PUBLIC_FIREBASE_APP_ID: 1:1234567890:android:demo
 
     steps:
       - name: Checkout
@@ -182,6 +189,13 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_FIREBASE_API_KEY: demo-api-key
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-ppk-e2e.firebaseapp.com
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-ppk-e2e
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: demo-ppk-e2e.appspot.com
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: 1234567890
+      EXPO_PUBLIC_FIREBASE_APP_ID: 1:1234567890:android:demo
 
     steps:
       - name: Checkout
@@ -225,8 +239,20 @@ jobs:
           curl -Ls "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.7.0 bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
+      - name: Verify Firebase env vars
+        run: |
+          echo "EXPO_PUBLIC_FIREBASE_PROJECT_ID=${EXPO_PUBLIC_FIREBASE_PROJECT_ID}"
+          echo "EXPO_PUBLIC_FIREBASE_API_KEY=${EXPO_PUBLIC_FIREBASE_API_KEY}"
+
       - name: Build APK
         run: npm run android:e2e:build
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: demo-api-key
+          EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-ppk-e2e.firebaseapp.com
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-ppk-e2e
+          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: demo-ppk-e2e.appspot.com
+          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: 1234567890
+          EXPO_PUBLIC_FIREBASE_APP_ID: 1:1234567890:android:demo
 
       - name: Enable KVM
         run: |
