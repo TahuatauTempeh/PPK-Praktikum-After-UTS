@@ -1,11 +1,11 @@
 /**
  * SesiCard: kartu sesi di jadwal praktikan (DESIGN.md bagian 9).
- * Kartu sesi yang sedang dibuka diberi kilau kaca. Status kehadiran milik user ditampilkan
- * sebagai teks, kecuali sesi belum dibuka.
+ * Kartu sesi yang sedang dibuka diberi kilau kaca. Status kehadiran milik user selalu
+ * ditampilkan sebagai teks. Ketuk kartu membuka detail; tombol Presensi membuka halaman presensi.
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Ikon } from '@/screens/praktikan/components/ikon';
 import { KilauKaca } from '@/screens/praktikan/components/latar';
@@ -20,17 +20,21 @@ interface SesiCardProps {
   session: Session;
   record?: AttendanceRecord;
   onPress: () => void;
+  onPresensi: () => void;
 }
 
-export function SesiCard({ session, record, onPress }: SesiCardProps) {
+export function SesiCard({ session, record, onPress, onPresensi }: SesiCardProps) {
   const theme = useTheme();
   const dibuka = session.status === 'open';
   const perluPresensi = dibuka && !record;
   const { mataKuliah, sesi } = pecahJudul(session);
-  const tampilKehadiran = session.status !== 'scheduled';
 
   return (
-    <View
+    // Ketukan kartu hanya pintasan; pembaca layar memakai tombol di dalam kartu.
+    <Pressable
+      onPress={onPress}
+      accessible={false}
+      focusable={false}
       style={[
         styles.kartu,
         {
@@ -71,32 +75,32 @@ export function SesiCard({ session, record, onPress }: SesiCardProps) {
           </View>
         </View>
 
-        {tampilKehadiran ? (
-          <View style={[styles.kehadiran, { borderTopColor: theme.colors.hairline }]}>
-            {record ? (
-              <Text style={[typography.caption, styles.tebal, { color: theme.colors.success }]}>
-                Hadir{record.timestamp ? ` ${formatJamWIB(record.timestamp)} WIB` : ''}
+        <View style={[styles.kehadiran, { borderTopColor: theme.colors.hairline }]}>
+          {session.status === 'scheduled' ? (
+            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>Presensi belum dibuka</Text>
+          ) : record ? (
+            <Text style={[typography.caption, styles.tebal, { color: theme.colors.success }]}>
+              Hadir{record.timestamp ? ` ${formatJamWIB(record.timestamp)} WIB` : ''}
+            </Text>
+          ) : dibuka ? (
+            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>Belum presensi</Text>
+          ) : (
+            <View style={[styles.pil, { backgroundColor: theme.colors.softSurface }]}>
+              <Text numberOfLines={1} style={[typography.caption, styles.tebal, { color: theme.colors.error }]}>
+                Tidak hadir
               </Text>
-            ) : dibuka ? (
-              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>Belum presensi</Text>
-            ) : (
-              <View style={[styles.pil, { backgroundColor: theme.colors.softSurface }]}>
-                <Text numberOfLines={1} style={[typography.caption, styles.tebal, { color: theme.colors.error }]}>
-                  Tidak hadir
-                </Text>
-              </View>
-            )}
-          </View>
-        ) : null}
+            </View>
+          )}
+        </View>
       </View>
 
       <Tombol
         label={perluPresensi ? 'Presensi' : 'Lihat detail'}
         varian={perluPresensi ? 'utama' : 'lembut'}
         panah
-        onPress={onPress}
+        onPress={perluPresensi ? onPresensi : onPress}
       />
-    </View>
+    </Pressable>
   );
 }
 

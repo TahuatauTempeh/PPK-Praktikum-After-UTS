@@ -119,7 +119,7 @@ export default function RecapScreen({ initialSessionId = '', onSchedule, onDetai
               <AssistantText tone="secondary" style={styles.center}>{closedSessions.length
                 ? 'Tidak ada sesi ditutup yang cocok dengan tanggal dan sesi pilihan. Ubah filter untuk melihat rekap lainnya.'
                 : 'Rekap tersedia setelah sesi ditutup. Buka jadwal untuk mengelola sesi praktikum Anda.'}</AssistantText>
-              {closedSessions.length > 0 && <Pressable accessibilityRole="button" onPress={() => { setRange(null); setSelectedId(''); }} style={styles.reset}>
+              {closedSessions.length > 0 && <Pressable accessibilityRole="button" onPress={() => { setRange(initialRecapRange(tanggalHariIniWIB())); setSelectedId(''); }} style={styles.reset}>
                 <AssistantText variant="label" tone="accent">Reset filter</AssistantText>
               </Pressable>}
               <Pressable accessibilityRole="button" onPress={onSchedule} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
