@@ -16,8 +16,10 @@ import {
 import {
   handleCreatePayment,
   handleMidtransWebhook,
+  handleNotifyFineCreated,
   type CreatePaymentDeps,
   type HttpResponsePayload,
+  type NotifyFineDeps,
   type WebhookDeps,
 } from './handlers';
 
@@ -26,6 +28,7 @@ const MAX_BODY_BYTES = 100 * 1024;
 export interface PaymentServerDeps {
   createPaymentDeps: CreatePaymentDeps;
   webhookDeps: WebhookDeps;
+  notifyFineDeps?: NotifyFineDeps;
   allowedOrigin?: string;
 }
 
@@ -147,6 +150,37 @@ export function createPaymentHttpServer(deps: PaymentServerDeps): Server {
         }
 
         const result = await handleMidtransWebhook(deps.webhookDeps, body);
+        sendJson(res, result, allowedOrigin);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/payments/notify-fine' && deps.notifyFineDeps) {
+        let body: unknown;
+        try {
+          body = await readJsonBody(req);
+        } catch {
+          sendJson(
+            res,
+            {
+              status: 400,
+              body: {
+                code: 'INVALID_REQUEST',
+                message: 'Format JSON tidak valid.',
+              },
+            },
+            allowedOrigin
+          );
+          return;
+        }
+
+        const authHeader =
+          typeof req.headers.authorization === 'string'
+            ? req.headers.authorization
+            : undefined;
+        const result = await handleNotifyFineCreated(deps.notifyFineDeps, {
+          authorizationHeader: authHeader,
+          body,
+        });
         sendJson(res, result, allowedOrigin);
         return;
       }

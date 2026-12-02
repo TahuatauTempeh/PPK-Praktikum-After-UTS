@@ -57,6 +57,12 @@ export interface WebhookDeps {
   ) => Promise<void>;
 }
 
+export interface NotifyFineDeps {
+  db: Firestore;
+  verifyIdToken: (token: string) => Promise<{ uid: string }>;
+  notifyFineCreated: (fineId: string, fineData: Record<string, unknown>) => Promise<void>;
+}
+
 function extractBearerToken(header?: string): string | null {
   if (!header) return null;
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -410,5 +416,96 @@ export async function handleMidtransWebhook(
   return {
     status: 200,
     body: { ok: true, orderId, status: nextStatus, statusChanged },
+  };
+}
+
+const STAFF_ROLES = new Set(['asisten', 'asprak', 'aslab', 'admin']);
+
+/**
+ * Handler `POST /api/payments/notify-fine`.
+ * Memicu notifikasi `fine-created` secara idempoten (dedupe `fine-created:{fineId}`)
+ * ketika backend dijalankan pada lingkungan serverless seperti Vercel tanpa worker permanen.
+ */
+export async function handleNotifyFineCreated(
+  deps: NotifyFineDeps,
+  req: CreatePaymentHttpRequest
+): Promise<HttpResponsePayload> {
+  const token = extractBearerToken(req.authorizationHeader);
+  if (!token) {
+    return {
+      status: 401,
+      body: {
+        code: 'UNAUTHENTICATED',
+        message: 'Token autentikasi Firebase wajib disertakan.',
+      },
+    };
+  }
+
+  let uid = '';
+  try {
+    const decoded = await deps.verifyIdToken(token);
+    uid = decoded.uid;
+  } catch {
+    return {
+      status: 401,
+      body: {
+        code: 'UNAUTHENTICATED',
+        message: 'Sesi login tidak valid atau telah berakhir.',
+      },
+    };
+  }
+
+  const rawBody =
+    req.body && typeof req.body === 'object'
+      ? (req.body as Record<string, unknown>)
+      : {};
+  const fineId = asString(rawBody.fineId).trim();
+
+  if (!fineId) {
+    return {
+      status: 400,
+      body: {
+        code: 'INVALID_REQUEST',
+        message: 'ID tagihan (fineId) wajib diisi.',
+      },
+    };
+  }
+
+  const fineSnap = await deps.db.collection('fines').doc(fineId).get();
+  if (!fineSnap.exists) {
+    return {
+      status: 404,
+      body: {
+        code: 'FINE_NOT_FOUND',
+        message: 'Tagihan denda tidak ditemukan.',
+      },
+    };
+  }
+
+  const fineData = (fineSnap.data() ?? {}) as Record<string, unknown>;
+  const ownerId = asString(fineData.userId);
+
+  if (ownerId !== uid) {
+    const callerSnap = await deps.db.collection('users').doc(uid).get();
+    const callerData = (callerSnap.data() ?? {}) as Record<string, unknown>;
+    const callerRole = asString(callerData.role);
+    const isStaff = STAFF_ROLES.has(callerRole) || callerData.isAdmin === true;
+
+    if (!isStaff) {
+      return {
+        status: 403,
+        body: {
+          code: 'FORBIDDEN',
+          message: 'Kamu tidak berhak memicu notifikasi untuk tagihan ini.',
+        },
+      };
+    }
+  }
+
+  await deps.notifyFineCreated(fineId, fineData);
+
+  return {
+    status: 200,
+    body: { ok: true, fineId },
   };
 }

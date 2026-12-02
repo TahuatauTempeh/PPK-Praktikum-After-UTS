@@ -66,13 +66,21 @@ export default function TagihanDetailScreen() {
     }
   }
 
+  function handleBack() {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(praktikan)/tagihan' as Href);
+    }
+  }
+
   return (
     <Layar edges={ALL_EDGES}>
       <View style={styles.topBar}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
-          onPress={() => router.back()}
+          onPress={handleBack}
           style={({ pressed }) => [
             styles.backButton,
             pressed && styles.pressed,
@@ -100,7 +108,7 @@ export default function TagihanDetailScreen() {
           ikon="riwayat"
           judul="Tagihan tidak ditemukan"
           keterangan="Data tagihan denda tidak tersedia."
-          aksi={{ label: 'Kembali ke Tagihan', onPress: () => router.back() }}
+          aksi={{ label: 'Kembali ke Tagihan', onPress: handleBack }}
         />
       ) : (
         <View style={styles.content}>

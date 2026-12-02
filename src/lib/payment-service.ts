@@ -341,3 +341,40 @@ export async function createFinePayment(
     };
   }
 }
+
+/**
+ * Memicu pengiriman notifikasi `fine-created` lewat backend (serverless Vercel).
+ * Bersifat idempoten (dedupe `fine-created:{fineId}`) dan best-effort agar tidak
+ * menggagalkan alur presensi bila jaringan push sedang bermasalah.
+ */
+export async function notifyFineCreated(
+  fineId: string,
+  options: CreateFinePaymentOptions = {}
+): Promise<boolean> {
+  const baseUrl = (
+    options.apiBaseUrl ??
+    process.env.EXPO_PUBLIC_API_BASE_URL ??
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  const currentUser = getFirebaseAuth().currentUser;
+  if (!baseUrl || !currentUser || !fineId) return false;
+
+  try {
+    const idToken = await currentUser.getIdToken();
+    const fetchFn = options.fetchFn ?? fetch;
+    const response = await fetchFn(`${baseUrl}/api/payments/notify-fine`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ fineId }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

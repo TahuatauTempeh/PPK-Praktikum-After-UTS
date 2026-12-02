@@ -18,7 +18,10 @@ import { cert, deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
-import { notifyPaymentTransactionStatus } from '../notification-handlers';
+import {
+  handleFineCreated,
+  notifyPaymentTransactionStatus,
+} from '../notification-handlers';
 import { NotificationNotifier } from '../notifier';
 import { createPaymentHttpServer } from './http-server';
 
@@ -37,6 +40,8 @@ function readServiceAccount(raw: string): Record<string, unknown> {
 
 export async function startPaymentServer(): Promise<void> {
   const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim() ?? '';
+  const webhookSecretKey =
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim() || serverKey;
   if (!serverKey) {
     throw new Error('MIDTRANS_SERVER_KEY wajib diisi di environment server.');
   }
@@ -79,9 +84,22 @@ export async function startPaymentServer(): Promise<void> {
     },
     webhookDeps: {
       db,
-      serverKey,
+      serverKey: webhookSecretKey,
       notifyPaymentStatus: async (input) => {
         await notifyPaymentTransactionStatus(db, input);
+      },
+    },
+    notifyFineDeps: {
+      db,
+      verifyIdToken: async (token) => {
+        const decoded = await auth.verifyIdToken(token);
+        return { uid: decoded.uid };
+      },
+      notifyFineCreated: async (fineId, fineData) => {
+        await handleFineCreated(db, {
+          data: { data: () => fineData },
+          params: { fineId },
+        });
       },
     },
   });

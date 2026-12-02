@@ -10,7 +10,11 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { notifyPaymentTransactionStatus } from '../notification-handlers';
 import { handleCreatePayment, handleMidtransWebhook } from './handlers';
 
-export { handleCreatePayment, handleMidtransWebhook } from './handlers';
+export {
+  handleCreatePayment,
+  handleMidtransWebhook,
+  handleNotifyFineCreated,
+} from './handlers';
 export { createPaymentHttpServer } from './http-server';
 export {
   buildPaymentOrderId,
@@ -64,11 +68,14 @@ export const midtransWebhook = onRequest(
     }
 
     const db = getFirestore();
-    const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim() ?? '';
+    const webhookSecretKey =
+      process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim() ||
+      process.env.MIDTRANS_SERVER_KEY?.trim() ||
+      '';
     const result = await handleMidtransWebhook(
       {
         db,
-        serverKey,
+        serverKey: webhookSecretKey,
         notifyPaymentStatus: async (input) => {
           await notifyPaymentTransactionStatus(db, input);
         },

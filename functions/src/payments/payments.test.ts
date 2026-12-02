@@ -12,6 +12,7 @@ import {
   createMidtransSnapTransaction,
   handleCreatePayment,
   handleMidtransWebhook,
+  handleNotifyFineCreated,
   mapMidtransStatus,
   parseMidtransTransactionTime,
   verifyMidtransSignature,
@@ -523,5 +524,63 @@ describe('payment notification triggers', () => {
       orderId: 'ORD-99',
       url: '/praktikan/riwayat-pembayaran',
     });
+  });
+
+  it('triggers fine-created push via handleNotifyFineCreated for owner and rejects other praktikan', async () => {
+    const db = new FakeDb({
+      fines: {
+        S1_u2: {
+          userId: 'u2',
+          sessionTitle: 'Basis Data',
+          lateMinutes: 8,
+          amount: 10000,
+          status: 'unpaid',
+        },
+      },
+      users: {
+        u1: { role: 'praktikan', expoPushToken: 'ExponentPushToken[u1]' },
+        u2: { role: 'praktikan', expoPushToken: 'ExponentPushToken[u2]' },
+      },
+    });
+
+    const sent: ExpoPushMessage[] = [];
+    const fakeSend = async (messages: ExpoPushMessage[]): Promise<PushResult> => {
+      sent.push(...messages);
+      return { successCount: messages.length, failureCount: 0, invalidTokens: [] };
+    };
+
+    const forbidden = await handleNotifyFineCreated(
+      {
+        db: db as unknown as Firestore,
+        verifyIdToken: async () => ({ uid: 'u1' }),
+        notifyFineCreated: async (fineId, fineData) => {
+          await handleFineCreated(
+            db as unknown as Firestore,
+            { data: { data: () => fineData }, params: { fineId } },
+            fakeSend
+          );
+        },
+      },
+      { authorizationHeader: 'Bearer tok', body: { fineId: 'S1_u2' } }
+    );
+    expect(forbidden.status).toBe(403);
+
+    const allowed = await handleNotifyFineCreated(
+      {
+        db: db as unknown as Firestore,
+        verifyIdToken: async () => ({ uid: 'u2' }),
+        notifyFineCreated: async (fineId, fineData) => {
+          await handleFineCreated(
+            db as unknown as Firestore,
+            { data: { data: () => fineData }, params: { fineId } },
+            fakeSend
+          );
+        },
+      },
+      { authorizationHeader: 'Bearer tok', body: { fineId: 'S1_u2' } }
+    );
+    expect(allowed.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe('ExponentPushToken[u2]');
   });
 });

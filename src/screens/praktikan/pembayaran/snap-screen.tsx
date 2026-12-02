@@ -56,13 +56,23 @@ export default function MidtransSnapScreen() {
 
   const fineStatus = fine?.status ?? 'pending';
 
+  function handleBack() {
+    if (router.canGoBack()) {
+      router.back();
+    } else if (fineId) {
+      router.replace(`/praktikan/tagihan/${fineId}` as Href);
+    } else {
+      router.replace('/(praktikan)/tagihan' as Href);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tutup halaman pembayaran"
-          onPress={() => router.back()}
+          onPress={handleBack}
           style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
         >
           <Ikon nama="kembali" ukuran={20} warna={theme.colors.textPrimary} />
@@ -79,102 +89,114 @@ export default function MidtransSnapScreen() {
       </View>
 
       {fineStatus === 'success' ? (
-        <View style={styles.statusBannerSuccess}>
+        <View style={styles.centerBox}>
+          <View style={styles.resultBadgeSuccess}>
+            <Text style={styles.resultSymbolSuccess} accessible={false}>✓</Text>
+          </View>
           <Text style={styles.statusBannerTitle}>Pembayaran terverifikasi berhasil</Text>
-          <Text style={styles.statusBannerBody}>
+          <Text style={styles.errorBody}>
             Server telah menerima konfirmasi lunas dari Midtrans. Status kehadiran praktikum tetap tidak berubah.
           </Text>
-          <Tombol
-            label="Buka Riwayat Pembayaran"
-            panah
-            onPress={() =>
-              router.replace('/praktikan/riwayat-pembayaran' as Href)
-            }
-          />
+          <View style={styles.resultAction}>
+            <Tombol
+              label="Buka Riwayat Pembayaran"
+              panah
+              onPress={() =>
+                router.replace('/praktikan/riwayat-pembayaran' as Href)
+              }
+            />
+          </View>
         </View>
       ) : fineStatus === 'failed' ? (
-        <View style={styles.statusBannerFailed}>
+        <View style={styles.centerBox}>
+          <View style={styles.resultBadgeFailed}>
+            <Text style={styles.resultSymbolFailed} accessible={false}>✕</Text>
+          </View>
           <Text style={styles.statusBannerTitleError}>
             Pembayaran gagal atau kedaluwarsa
           </Text>
-          <Text style={styles.statusBannerBody}>
+          <Text style={styles.errorBody}>
             Kembali ke detail tagihan untuk membuat transaksi pembayaran ulang.
           </Text>
-          <Tombol
-            label="Kembali ke Detail Tagihan"
-            onPress={() => router.back()}
-          />
-        </View>
-      ) : (
-        <View style={styles.waitingBanner}>
-          <Text style={styles.waitingText}>
-            Menunggu verifikasi pembayaran dari server. Setelah membayar di Midtrans Sandbox, status akan diperbarui otomatis oleh webhook.
-          </Text>
-        </View>
-      )}
-
-      {!safeUrl ? (
-        <View style={styles.centerBox}>
-          <Text style={styles.errorTitle}>URL pembayaran tidak valid</Text>
-          <Text style={styles.errorBody}>
-            Kembali ke rincian tagihan lalu coba buat transaksi ulang.
-          </Text>
-          <Tombol label="Kembali" onPress={() => router.back()} />
-        </View>
-      ) : Platform.OS === 'web' ? (
-        <View style={styles.webContainer}>
-          <View style={styles.webActionRow}>
+          <View style={styles.resultAction}>
             <Tombol
-              label="Buka Midtrans Snap di Tab Baru"
-              varian="lembut"
-              onPress={() => void Linking.openURL(safeUrl)}
+              label="Kembali ke Detail Tagihan"
+              onPress={handleBack}
             />
           </View>
-          <iframe
-            title="Pembayaran Midtrans Snap Sandbox"
-            src={safeUrl}
-            style={webIframeStyle}
-          />
         </View>
       ) : (
-        <View style={styles.webviewWrap}>
-          {webError ? (
+        <>
+          <View style={styles.waitingBanner}>
+            <Text style={styles.waitingText}>
+              Menunggu verifikasi pembayaran dari server. Setelah membayar di Midtrans Sandbox, status akan diperbarui otomatis oleh webhook.
+            </Text>
+          </View>
+
+          {!safeUrl ? (
             <View style={styles.centerBox}>
-              <Text style={styles.errorTitle}>Halaman Midtrans gagal dimuat</Text>
+              <Text style={styles.errorTitle}>URL pembayaran tidak valid</Text>
               <Text style={styles.errorBody}>
-                Periksa koneksi internet lalu coba kembali.
+                Kembali ke rincian tagihan lalu coba buat transaksi ulang.
               </Text>
-              <Tombol
-                label="Buka di Browser"
-                onPress={() => void Linking.openURL(safeUrl)}
+              <Tombol label="Kembali" onPress={handleBack} />
+            </View>
+          ) : Platform.OS === 'web' ? (
+            <View style={styles.webContainer}>
+              <View style={styles.webActionRow}>
+                <Tombol
+                  label="Buka Midtrans Snap di Tab Baru"
+                  varian="lembut"
+                  onPress={() => void Linking.openURL(safeUrl)}
+                />
+              </View>
+              <iframe
+                title="Pembayaran Midtrans Snap Sandbox"
+                src={safeUrl}
+                style={webIframeStyle}
               />
             </View>
           ) : (
-            <>
-              <WebView
-                source={{ uri: safeUrl }}
-                style={styles.webview}
-                javaScriptEnabled
-                domStorageEnabled
-                onLoadStart={() => {
-                  setWebLoading(true);
-                  setWebError(false);
-                }}
-                onLoadEnd={() => setWebLoading(false)}
-                onError={() => {
-                  setWebLoading(false);
-                  setWebError(true);
-                }}
-              />
-              {webLoading ? (
-                <View style={styles.loadingOverlay} pointerEvents="none">
-                  <ActivityIndicator size="large" color={theme.colors.primary} />
-                  <Text style={styles.loadingText}>Memuat Midtrans Snap...</Text>
+            <View style={styles.webviewWrap}>
+              {webError ? (
+                <View style={styles.centerBox}>
+                  <Text style={styles.errorTitle}>Halaman Midtrans gagal dimuat</Text>
+                  <Text style={styles.errorBody}>
+                    Periksa koneksi internet lalu coba kembali.
+                  </Text>
+                  <Tombol
+                    label="Buka di Browser"
+                    onPress={() => void Linking.openURL(safeUrl)}
+                  />
                 </View>
-              ) : null}
-            </>
+              ) : (
+                <>
+                  <WebView
+                    source={{ uri: safeUrl }}
+                    style={styles.webview}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    onLoadStart={() => {
+                      setWebLoading(true);
+                      setWebError(false);
+                    }}
+                    onLoadEnd={() => setWebLoading(false)}
+                    onError={() => {
+                      setWebLoading(false);
+                      setWebError(true);
+                    }}
+                  />
+                  {webLoading ? (
+                    <View style={styles.loadingOverlay} pointerEvents="none">
+                      <ActivityIndicator size="large" color={theme.colors.primary} />
+                      <Text style={styles.loadingText}>Memuat Midtrans Snap...</Text>
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </View>
           )}
-        </View>
+        </>
       )}
     </SafeAreaView>
   );
@@ -234,31 +256,44 @@ const createStyles = (theme: Theme) =>
       ...theme.typography.caption,
       color: theme.colors.textPrimary,
     },
-    statusBannerSuccess: {
+    resultBadgeSuccess: {
+      width: 64,
+      height: 64,
+      borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.successSoft,
-      padding: theme.spacing.base,
-      gap: theme.spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    statusBannerFailed: {
-      backgroundColor: theme.colors.errorSoft,
-      padding: theme.spacing.base,
-      gap: theme.spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
-    },
-    statusBannerTitle: {
-      ...theme.typography.label,
+    resultSymbolSuccess: {
+      ...theme.typography.pageTitle,
       color: theme.colors.success,
     },
-    statusBannerTitleError: {
-      ...theme.typography.label,
+    resultBadgeFailed: {
+      width: 64,
+      height: 64,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.errorSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    resultSymbolFailed: {
+      ...theme.typography.pageTitle,
       color: theme.colors.error,
     },
-    statusBannerBody: {
-      ...theme.typography.caption,
-      color: theme.colors.textPrimary,
+    resultAction: {
+      alignSelf: 'stretch',
+      maxWidth: 320,
+      paddingTop: theme.spacing.sm,
+    },
+    statusBannerTitle: {
+      ...theme.typography.cardTitle,
+      color: theme.colors.success,
+      textAlign: 'center',
+    },
+    statusBannerTitleError: {
+      ...theme.typography.cardTitle,
+      color: theme.colors.error,
+      textAlign: 'center',
     },
     webviewWrap: {
       flex: 1,
