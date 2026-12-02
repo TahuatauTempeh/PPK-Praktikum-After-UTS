@@ -10,22 +10,32 @@ import { tokens, useTheme } from '@/theme';
 import { AssistantText } from './assistant-text';
 import { ScheduleIcon, type ScheduleIconName } from './schedule-icon';
 
-export type AssistantTab = 'asisten' | 'admin' | 'profile';
+export type AssistantTab = 'asisten' | 'admin' | 'profile' | 'dashboard' | 'lab' | 'peta';
 
-type Props = { active: AssistantTab; showAdmin: boolean; onNavigate: (tab: AssistantTab) => void };
+type Props = {
+  active: AssistantTab;
+  showAdmin?: boolean;
+  /** Daftar tab kustom (mis. Aslab). Tanpa ini, tab Asisten/Admin/Profil dipakai. */
+  tabs?: readonly AssistantTab[];
+  onNavigate: (tab: AssistantTab) => void;
+};
 
 const navigationRadius = tokens.radius.panel;
 const navigationPadding = 6;
 const tabRadius = navigationRadius - navigationPadding;
-const LABEL: Record<AssistantTab, string> = { asisten: 'Asisten', admin: 'Admin', profile: 'Profil' };
+const LABEL: Record<AssistantTab, string> = {
+  asisten: 'Asisten', admin: 'Admin', profile: 'Profil', dashboard: 'Dashboard', lab: 'Lab', peta: 'Peta',
+};
 
 const iconFor = (tab: AssistantTab, selected: boolean): ScheduleIconName => {
-  if (tab === 'asisten') return selected ? 'home' : 'homeInactive';
+  if (tab === 'asisten' || tab === 'dashboard') return selected ? 'home' : 'homeInactive';
+  if (tab === 'lab') return 'doorOpen';
+  if (tab === 'peta') return 'pin';
   if (tab === 'admin') return selected ? 'usersPrimary' : 'usersInactive';
   return selected ? 'profile' : 'profileInactive';
 };
 
-export function AssistantNavigation({ active, showAdmin, onNavigate }: Props) {
+export function AssistantNavigation({ active, showAdmin = false, tabs: customTabs, onNavigate }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const reportHeight = useReportTabBarInset();
@@ -33,8 +43,9 @@ export function AssistantNavigation({ active, showAdmin, onNavigate }: Props) {
   const [tabWidth, setTabWidth] = useState<number | null>(null);
   const [offset] = useState(() => new Animated.Value(0));
   const placed = useRef(false);
-  const tabs: AssistantTab[] = showAdmin ? ['asisten', 'admin', 'profile'] : ['asisten', 'profile'];
-  const tabGap = showAdmin ? 12 : 52;
+  const tabs: readonly AssistantTab[] = customTabs
+      ?? (showAdmin ? ['asisten', 'admin', 'profile'] : ['asisten', 'profile']);
+  const tabGap = tabs.length > 2 ? 12 : 52;
   const index = Math.max(0, tabs.indexOf(active));
 
   useEffect(() => {
@@ -55,68 +66,68 @@ export function AssistantNavigation({ active, showAdmin, onNavigate }: Props) {
   const blurReady = Platform.OS !== 'android' || (Number(Platform.Version) >= 31 && blurTarget !== null);
 
   return (
-    <View
-      pointerEvents="box-none"
-      onLayout={reportHeight}
-      style={[styles.dock, { paddingBottom: insets.bottom + 10 }]}
-    >
-      <View style={[styles.shadow, { boxShadow: theme.colors.shadow }]}>
-        <View
-          style={[styles.navigation, { borderColor: theme.colors.glassBorder }]}
-          accessibilityRole="tablist"
-        >
-          <BlurView
-            accessible={false}
-            pointerEvents="none"
-            intensity={60}
-            tint={theme.scheme === 'dark' ? 'dark' : 'light'}
-            blurMethod={Platform.OS === 'android' && blurReady ? 'dimezisBlurViewSdk31Plus' : undefined}
-            blurTarget={Platform.OS === 'android' && blurReady ? blurTarget ?? undefined : undefined}
-            style={StyleSheet.absoluteFill}
-          />
+      <View
+          pointerEvents="box-none"
+          onLayout={reportHeight}
+          style={[styles.dock, { paddingBottom: insets.bottom + 10 }]}
+      >
+        <View style={[styles.shadow, { boxShadow: theme.colors.shadow }]}>
           <View
-            accessible={false}
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: theme.colors.navSurface, opacity: blurReady ? 0.35 : 1 },
-            ]}
-          />
-          <View style={[styles.tabs, { gap: tabGap }]}>
-            {tabWidth !== null && (
-              <Animated.View pointerEvents="none" accessible={false} style={[styles.indicator, {
-                width: tabWidth,
-                backgroundColor: theme.colors.primarySoft,
-                transform: [{ translateX: offset }],
-              }]} />
-            )}
-            {tabs.map(destination => {
-              const selected = active === destination;
-              const tint = selected ? theme.colors.primary : theme.colors.iconMuted;
-              return (
-                <Pressable key={destination} accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={LABEL[destination]}
-                  onPress={() => onNavigate(destination)}
-                  onLayout={destination === 'asisten'
-                    ? event => setTabWidth(event.nativeEvent.layout.width)
-                    : undefined}
-                  style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-                  <ScheduleIcon name={iconFor(destination, selected)} size={18} tintColor={tint} />
-                  <AssistantText
-                    variant="caption"
-                    tone={selected ? 'accent' : 'secondary'}
-                    style={[styles.tabLabel, { color: tint }, selected && styles.bold]}
-                  >
-                    {LABEL[destination]}
-                  </AssistantText>
-                </Pressable>
-              );
-            })}
+              style={[styles.navigation, { borderColor: theme.colors.glassBorder }]}
+              accessibilityRole="tablist"
+          >
+            <BlurView
+                accessible={false}
+                pointerEvents="none"
+                intensity={60}
+                tint={theme.scheme === 'dark' ? 'dark' : 'light'}
+                blurMethod={Platform.OS === 'android' && blurReady ? 'dimezisBlurViewSdk31Plus' : undefined}
+                blurTarget={Platform.OS === 'android' && blurReady ? blurTarget ?? undefined : undefined}
+                style={StyleSheet.absoluteFill}
+            />
+            <View
+                accessible={false}
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: theme.colors.navSurface, opacity: blurReady ? 0.35 : 1 },
+                ]}
+            />
+            <View style={[styles.tabs, { gap: tabGap }]}>
+              {tabWidth !== null && (
+                  <Animated.View pointerEvents="none" accessible={false} style={[styles.indicator, {
+                    width: tabWidth,
+                    backgroundColor: theme.colors.primarySoft,
+                    transform: [{ translateX: offset }],
+                  }]} />
+              )}
+              {tabs.map(destination => {
+                const selected = active === destination;
+                const tint = selected ? theme.colors.primary : theme.colors.iconMuted;
+                return (
+                    <Pressable key={destination} accessibilityRole="tab"
+                               accessibilityState={{ selected }}
+                               accessibilityLabel={LABEL[destination]}
+                               onPress={() => onNavigate(destination)}
+                               onLayout={destination === tabs[0]
+                                   ? event => setTabWidth(event.nativeEvent.layout.width)
+                                   : undefined}
+                               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+                      <ScheduleIcon name={iconFor(destination, selected)} size={18} tintColor={tint} />
+                      <AssistantText
+                          variant="caption"
+                          tone={selected ? 'accent' : 'secondary'}
+                          style={[styles.tabLabel, { color: tint }, selected && styles.bold]}
+                      >
+                        {LABEL[destination]}
+                      </AssistantText>
+                    </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
       </View>
-    </View>
   );
 }
 const styles = StyleSheet.create({

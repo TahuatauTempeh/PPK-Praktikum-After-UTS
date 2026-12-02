@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { AssistantScreen } from '@/screens/asisten/components/assistant-screen';
 import { AssistantText } from '@/screens/asisten/components/assistant-text';
-import { AssistantTopBar } from '@/screens/asisten/components/assistant-top-bar';
 import { MenuBlock } from '@/screens/asisten/components/menu-block';
 import type { ScheduleIconName } from '@/screens/asisten/components/schedule-icon';
 import { tokens, useThemedStyles, type Theme } from '@/theme';
@@ -28,16 +27,7 @@ export default function LabHubScreen() {
 
     return (
         <AssistantScreen
-            header={
-                <AssistantTopBar
-                    title="Manajemen Lab"
-                    onBack={() => {
-                        if (router.canGoBack()) router.back();
-                        else router.replace('/aslab/lab' as Href);
-                    }}
-                />
-            }
-            edges={['top', 'bottom', 'left', 'right']}>
+            edges={['top', 'left', 'right']}>
             <AssistantText variant="pageTitle" accessibilityRole="header" style={styles.pageTitle}>
                 Manajemen Lab
             </AssistantText>
