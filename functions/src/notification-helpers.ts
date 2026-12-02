@@ -44,7 +44,7 @@ export interface SessionSummary {
 
 export interface NotificationLogClaim {
   eventType: string;
-  sourceCollection: 'sessions' | 'permissionRequests';
+  sourceCollection: 'sessions' | 'permissionRequests' | 'fines' | 'paymentTransactions';
   sourceId: string;
 }
 
@@ -351,6 +351,89 @@ export function buildPermissionBody(input: {
     : `Pengajuan izin kamu ditolak${note ? `: "${note}"` : ''}.`;
 
   return `${label}. ${suffix}`;
+}
+
+const BULAN_PENDEK = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+const OFFSET_WIB_MS = 7 * 60 * 60 * 1000;
+
+/**
+ * Memformat nominal Rupiah Indonesia tanpa bergantung pada locale runtime, mis. "Rp10.000".
+ */
+export function formatRupiahServer(amount: number): string {
+  const rounded = Math.max(0, Math.round(Number.isFinite(amount) ? amount : 0));
+  const formatted = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `Rp${formatted}`;
+}
+
+/**
+ * Memformat Date ke tampilan tanggal & waktu WIB, mis. "27 Nov 2026 pukul 09.15 WIB".
+ */
+export function formatWibDateTimeServer(date: Date | null): string {
+  if (!date || Number.isNaN(date.getTime())) return '';
+  const wib = new Date(date.getTime() + OFFSET_WIB_MS);
+  const hari = wib.getUTCDate();
+  const bulan = BULAN_PENDEK[wib.getUTCMonth()] ?? '';
+  const tahun = wib.getUTCFullYear();
+  const jam = String(wib.getUTCHours()).padStart(2, '0');
+  const menit = String(wib.getUTCMinutes()).padStart(2, '0');
+  return `${hari} ${bulan} ${tahun} pukul ${jam}.${menit} WIB`;
+}
+
+/**
+ * Body notifikasi tagihan denda baru dibuat (`fine-created`).
+ */
+export function buildFineCreatedBody(input: {
+  sessionTitle: string;
+  lateMinutes: number;
+  amount: number;
+}): string {
+  const title = input.sessionTitle.trim() || 'Praktikum';
+  const nominal = formatRupiahServer(input.amount);
+  const latePart =
+    input.lateMinutes > 0 ? ` (terlambat ${Math.round(input.lateMinutes)} menit)` : '';
+  return `Denda ${title}${latePart} sebesar ${nominal} telah diterbitkan. Segera selesaikan pembayaran.`;
+}
+
+/**
+ * Body notifikasi pembayaran berhasil (`payment-success`).
+ */
+export function buildPaymentSuccessBody(input: {
+  sessionTitle: string;
+  amount: number;
+  transactionTime?: Date | null;
+}): string {
+  const title = input.sessionTitle.trim() || 'Praktikum';
+  const nominal = formatRupiahServer(input.amount);
+  const timeText = formatWibDateTimeServer(input.transactionTime ?? null);
+  return timeText
+    ? `Denda ${title} sebesar ${nominal} telah terverifikasi pada ${timeText}.`
+    : `Denda ${title} sebesar ${nominal} telah terverifikasi lunas.`;
+}
+
+/**
+ * Body notifikasi pembayaran gagal / butuh penyelesaian (`payment-failed`).
+ */
+export function buildPaymentFailedBody(input: {
+  sessionTitle: string;
+  amount: number;
+}): string {
+  const title = input.sessionTitle.trim() || 'Praktikum';
+  const nominal = formatRupiahServer(input.amount);
+  return `Pembayaran denda ${title} sebesar ${nominal} gagal atau kedaluwarsa. Ketuk untuk membayar ulang.`;
 }
 
 /**

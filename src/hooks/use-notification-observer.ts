@@ -26,7 +26,10 @@ function isValidInternalRoute(url: unknown): url is string {
   return (
     url.startsWith('/praktikan/presensi/') ||
     url.startsWith('/praktikan/sesi/') ||
+    url.startsWith('/praktikan/tagihan/') ||
+    url === '/praktikan/riwayat-pembayaran' ||
     url.startsWith('/(praktikan)/izin') ||
+    url.startsWith('/(praktikan)/tagihan') ||
     url.startsWith('/asisten/')
   );
 }
