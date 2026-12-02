@@ -229,17 +229,26 @@ service cloud.firestore {
     // palsu tetap client-enforced. Setelah callable `submitAttendance` ter-deploy,
     // ganti create menjadi `false` (PRD D-02) dan deploy ulang rules. Jangan
     // membalik urutan deploy.
+    // Firestore membatasi 10 pengecekan dokumen (get/exists) per tulisan, dan cache untuk
+    // dokumen yang sama tidak dijamin. Sesi dan lab dibaca sekali lewat argumen fungsi,
+    // sehingga presensi terlambat cukup 5 pengecekan: users, sesi, lab, enrollment, tagihan.
     function validAttendanceCreate(attendanceId) {
       let d = request.resource.data;
-      let sesiPath = /databases/$(database)/documents/sessions/$(d.sessionId);
       return getUserData().role == 'praktikan'
-        && d.keys().hasOnly([
+        && d.sessionId is string && d.sessionId.size() > 0
+        && d.laboratoryId is string && d.laboratoryId.size() > 0
+        && validAttendanceTerhadap(attendanceId, d,
+          get(/databases/$(database)/documents/sessions/$(d.sessionId)).data,
+          get(/databases/$(database)/documents/laboratories/$(d.laboratoryId)).data);
+    }
+
+    function validAttendanceTerhadap(attendanceId, d, sesi, lab) {
+      return d.keys().hasOnly([
           'sessionId', 'userId', 'userName', 'userNim', 'recordedAt', 'latitude', 'longitude',
           'accuracyMeters', 'distanceMeters', 'radiusMeters', 'laboratoryId',
           'locationVerifiedAt', 'mocked', 'source',
           'attendanceStatus', 'lateMinutes', 'gracePeriodMinutes', 'fineId'
         ])
-        && d.sessionId is string
         && d.userId == request.auth.uid
         && attendanceId == d.sessionId + '_' + request.auth.uid
         && d.userName is string
@@ -251,15 +260,14 @@ service cloud.firestore {
         && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
         && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
         && d.accuracyMeters is number && d.accuracyMeters >= 0 && d.accuracyMeters <= 100
-        && exists(sesiPath)
-        && get(sesiPath).data.status == 'open'
-        && exists(/databases/$(database)/documents/enrollments/$(get(sesiPath).data.classId + '_' + request.auth.uid))
-        && d.laboratoryId == get(sesiPath).data.laboratoryId
-        && laboratoryIsActive(d.laboratoryId)
-        && d.radiusMeters == get(/databases/$(database)/documents/laboratories/$(d.laboratoryId)).data.radiusMeters
+        && sesi.status == 'open'
+        && exists(/databases/$(database)/documents/enrollments/$(sesi.classId + '_' + request.auth.uid))
+        && d.laboratoryId == sesi.laboratoryId
+        && lab.isActive == true
+        && d.radiusMeters == lab.radiusMeters
         && d.distanceMeters is number && d.distanceMeters >= 0 && d.distanceMeters <= d.radiusMeters
         && (d.get('gracePeriodMinutes', null) == null || d.gracePeriodMinutes is int)
-        && statusKeterlambatanSah(attendanceId, d, get(sesiPath).data);
+        && statusKeterlambatanSah(attendanceId, d, sesi);
     }
 
     function presensiTepatWaktu(d) {
