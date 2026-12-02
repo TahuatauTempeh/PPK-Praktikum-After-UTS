@@ -91,7 +91,7 @@ service cloud.firestore {
           && request.auth.uid != uid
           && resource.data.isAdmin == false
           && request.resource.data.isAdmin == resource.data.isAdmin
-          && request.resource.data.role in ['praktikan', 'asisten', 'asprak']
+          && request.resource.data.role in ['praktikan', 'asisten', 'asprak', 'aslab']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'roleUpdatedBy', 'roleUpdatedAt', 'updatedAt']))
       );
       allow delete: if false;
@@ -177,6 +177,7 @@ service cloud.firestore {
     // ─── 4c. LabMemberships Collection (Sprint 4, Dev 1) ─────────────────────
     // ID dokumen {laboratoryId}_{userId}. Dibaca pemilik atau staf; hanya Aslab/Admin yang
     // menulis (Asprak ditolak). Tidak dihapus permanen: keluar dari lab = isActive false.
+    // existsAfter: lab dan keanggotaan Aslab pembuatnya boleh dibuat dalam satu batch.
 
     function isValidLabMembership(membershipId, d) {
       return d.keys().hasOnly([
@@ -197,7 +198,7 @@ service cloud.firestore {
         && d.isActive is bool
         && d.assignedBy == request.auth.uid
         && d.updatedAt == request.time
-        && exists(/databases/$(database)/documents/laboratories/$(d.laboratoryId));
+        && existsAfter(/databases/$(database)/documents/laboratories/$(d.laboratoryId));
     }
 
     match /labMemberships/{membershipId} {
@@ -362,9 +363,11 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    // Dibaca pemilik tagihan atau Aslab/Admin. Asprak tidak membaca data keuangan (PRD S4 7.3);
+    // nominal denda di layar Asprak diambil dari snapshot `lateFineAmount` pada sesi.
     match /fines/{fineId} {
       allow read: if isAuthenticated()
-        && (resource.data.userId == request.auth.uid || isAsisten());
+        && (resource.data.userId == request.auth.uid || isAslab());
       allow create: if isAuthenticated() && validFineCreate(fineId);
       allow update, delete: if false;
     }

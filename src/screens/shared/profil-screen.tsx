@@ -1,7 +1,7 @@
 /**
  * Profil pengguna: kartu identitas, email akun, dan keluar (UC-12).
- * Satu layar untuk praktikan dan asisten; bahasa visualnya mengikuti sisi praktikan
- * supaya kedua role melihat halaman yang sama.
+ * Satu layar untuk praktikan, asprak, dan aslab; bahasa visualnya mengikuti sisi praktikan
+ * supaya semua peran melihat halaman yang sama.
  */
 
 import React, { useState } from 'react';
@@ -44,7 +44,9 @@ export default function ProfilScreen() {
     ? 'Admin'
     : profile.role === 'praktikan'
       ? 'Praktikan'
-      : 'Asisten';
+      : profile.role === 'aslab'
+        ? 'Aslab'
+        : 'Asprak';
 
   return (
     <>

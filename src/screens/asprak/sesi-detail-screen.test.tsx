@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
 import { listenAllEnrollments } from '@/lib/enrollment-service';
-import { listenSessionFines } from '@/lib/fine-service';
 import { useSessionManage } from '@/lib/useSessionFirestore';
 
 import SesiDetailScreen from './sesi-detail-screen';
@@ -14,10 +13,6 @@ jest.mock('@/lib/useSessionFirestore', () => ({ useSessionManage: jest.fn() }));
 // session-actions dipakai untuk bolehKelolaSesi; audit (dan Firebase Auth) tidak dibutuhkan di sini.
 jest.mock('@/lib/firebase/audit', () => ({ logActionInBatch: jest.fn() }));
 jest.mock('@/lib/enrollment-service', () => ({ listenAllEnrollments: jest.fn() }));
-jest.mock('@/lib/fine-service', () => ({
-  ...jest.requireActual('@/lib/fine-service'),
-  listenSessionFines: jest.fn(),
-}));
 jest.mock('@/screens/asisten/components/assistant-screen', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -79,10 +74,6 @@ beforeEach(() => {
     ]);
     return jest.fn();
   }) as never);
-  jest.mocked(listenSessionFines).mockImplementation(((_id: string, cb: (items: unknown[]) => void) => {
-    cb([{ id: 's1_p2', amount: 15_000 }]);
-    return jest.fn();
-  }) as never);
 });
 
 it('menampilkan empat status presensi, batas tepat waktu, dan denda', async () => {
@@ -105,7 +96,8 @@ it('menampilkan empat status presensi, batas tepat waktu, dan denda', async () =
   expect(screen.getByTestId('asprak-batas-tepat-waktu')).toHaveTextContent(
     'Batas tepat waktu 08.15 WIB · Denda terlambat Rp10.000'
   );
-  expect(screen.getByText(/Terlambat 7 menit · Denda Rp15\.000/)).toBeTruthy();
+  // Nominal dari snapshot kebijakan sesi; Asprak tidak membaca koleksi fines.
+  expect(screen.getByText(/Terlambat 7 menit · Denda Rp10\.000/)).toBeTruthy();
   expect(screen.getByText('Tidak hadir, bebas denda')).toBeTruthy();
   expect(screen.getByText('Belum presensi')).toBeTruthy();
 });

@@ -145,19 +145,6 @@ export function listenMyFines(
   );
 }
 
-/** Tagihan satu sesi untuk Asprak, realtime. */
-export function listenSessionFines(
-  sessionId: string,
-  onData: (daftar: Fine[]) => void,
-  onError: (pesan: string) => void
-): Unsubscribe {
-  return onSnapshot(
-    query(collection(getDb(), COLLECTIONS.fines), where('sessionId', '==', sessionId)),
-    (hasil) => onData(urutkanTerbaru(hasil.docs.map(toFine))),
-    (error) => onError(pesanGalatDenda(error))
-  );
-}
-
 /** Nominal rupiah tanpa desimal, misalnya `Rp10.000`. Ditulis manual karena Intl di Hermes terbatas. */
 export function formatRupiah(nominal: number): string {
   const bulat = Math.max(0, Math.round(nominal));

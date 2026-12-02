@@ -6,7 +6,17 @@
  * tidak membatalkan anggota lain.
  */
 
-import { collection, doc, getDocs, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import {
+    arrayRemove,
+    arrayUnion,
+    collection,
+    doc,
+    getDocs,
+    query,
+    serverTimestamp,
+    where,
+    writeBatch,
+} from 'firebase/firestore';
 
 import { getFirebaseAuth } from '@/lib/firebase/auth';
 import { logActionInBatch } from '@/lib/firebase/audit';
@@ -127,6 +137,36 @@ export async function transferMembers(
                 batch.update(doc(db, COLLECTIONS.labMemberships, toId), base);
             } else {
                 batch.set(doc(db, COLLECTIONS.labMemberships, toId), { ...base, assignedAt: serverTimestamp() });
+            }
+
+            // Aslab yang pindah juga memindahkan cakupan kelolanya (`aslabIds`) agar daftar lab di layar tetap benar.
+            if (member.memberRole === 'aslab') {
+                batch.update(doc(db, COLLECTIONS.laboratories, from.id), {
+                    aslabIds: arrayRemove(member.userId),
+                    updatedAt: serverTimestamp(),
+                    updatedBy: actorUid,
+                });
+                logActionInBatch(
+                    batch,
+                    'UPDATE',
+                    COLLECTIONS.laboratories,
+                    from.id,
+                    { aslabIdMember: member.userId },
+                    { aslabIdMember: null }
+                );
+                batch.update(doc(db, COLLECTIONS.laboratories, to.id), {
+                    aslabIds: arrayUnion(member.userId),
+                    updatedAt: serverTimestamp(),
+                    updatedBy: actorUid,
+                });
+                logActionInBatch(
+                    batch,
+                    'UPDATE',
+                    COLLECTIONS.laboratories,
+                    to.id,
+                    { aslabIdMember: null },
+                    { aslabIdMember: member.userId }
+                );
             }
 
             logActionInBatch(

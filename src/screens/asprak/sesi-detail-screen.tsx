@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ErrorState } from '@/components/ErrorState';
 import { useAuth } from '@/context/auth-context';
 import { listenAllEnrollments } from '@/lib/enrollment-service';
-import { formatRupiah, listenSessionFines } from '@/lib/fine-service';
+import { formatRupiah } from '@/lib/fine-service';
 import { tanggalSesi } from '@/lib/lateness';
 import { toIsoString } from '@/lib/praktikum-helpers';
 import { bolehKelolaSesi } from '@/lib/session-actions';
@@ -16,7 +16,7 @@ import { SessionConfirmation } from '@/screens/asisten/components/session-confir
 import { formatAttendanceTime, formatSessionDate } from '@/screens/asisten/session-format';
 import { formatJamWIB } from '@/screens/praktikan/format';
 import { tokens, useTheme, useThemedStyles, type Theme } from '@/theme';
-import type { Enrollment, Fine } from '@/types';
+import type { Enrollment } from '@/types';
 
 import { labelStatus, ringkasPresensi, type BarisPresensi } from './ringkasan-presensi';
 import { StatusPresensiBadge } from './status-presensi-badge';
@@ -25,21 +25,18 @@ type Props = { sessionId: string; onBack: () => void };
 
 const LABEL_SESI = { scheduled: 'Belum dibuka', open: 'Dibuka', closed: 'Ditutup' } as const;
 
-/** Keterangan di kanan baris presensi: jam masuk, atau menit terlambat beserta dendanya. */
-function keterangan(
-  baris: BarisPresensi,
-  denda: Map<string, Fine>,
-  nominalSesi: number | undefined,
-  sesiDitutup: boolean
-): string {
+/**
+ * Keterangan di kanan baris presensi: jam masuk, atau menit terlambat beserta dendanya.
+ * Nominal diambil dari snapshot kebijakan sesi, sama dengan nominal tagihan. Asprak tidak
+ * membaca koleksi `fines` karena data keuangan hanya untuk Aslab/Admin (PRD S4 7.3).
+ */
+function keterangan(baris: BarisPresensi, nominalSesi: number | undefined, sesiDitutup: boolean): string {
   if (baris.status === 'belum') return sesiDitutup ? 'Tidak presensi sampai sesi ditutup' : 'Belum presensi';
   if (baris.status === 'excused') return 'Tidak hadir, bebas denda';
   const iso = toIsoString(baris.recordedAt);
   const jam = iso ? formatAttendanceTime(iso) : 'Menunggu server';
   if (baris.status === 'present_on_time') return jam;
-  const tagihan = baris.fineId ? denda.get(baris.fineId) : undefined;
-  const nominal = tagihan?.amount ?? nominalSesi;
-  const bagianDenda = typeof nominal === 'number' ? ` · Denda ${formatRupiah(nominal)}` : '';
+  const bagianDenda = typeof nominalSesi === 'number' ? ` · Denda ${formatRupiah(nominalSesi)}` : '';
   return `${jam} · Terlambat ${baris.lateMinutes} menit${bagianDenda}`;
 }
 
@@ -50,13 +47,11 @@ export default function SesiDetailScreen({ sessionId, onBack }: Props) {
   const { profile } = useAuth();
   const { session, loading, attendanceRecords, openSession, closeSession } = useSessionManage(sessionId);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [fines, setFines] = useState<Fine[]>([]);
   const [konfirmasi, setKonfirmasi] = useState<'open' | 'close' | null>(null);
   const [memproses, setMemproses] = useState(false);
   const [pesan, setPesan] = useState('');
 
   useEffect(() => listenAllEnrollments(setEnrollments), []);
-  useEffect(() => listenSessionFines(sessionId, setFines, () => setFines([])), [sessionId]);
 
   const ringkasan = useMemo(() => {
     const peserta = enrollments
@@ -64,7 +59,6 @@ export default function SesiDetailScreen({ sessionId, onBack }: Props) {
       .map((item) => ({ userId: item.userId, userName: item.userName }));
     return ringkasPresensi(attendanceRecords, peserta);
   }, [attendanceRecords, enrollments, session]);
-  const dendaPerId = useMemo(() => new Map(fines.map((item) => [item.id, item])), [fines]);
 
   const jalankan = useCallback(async () => {
     setMemproses(true);
@@ -202,7 +196,7 @@ export default function SesiDetailScreen({ sessionId, onBack }: Props) {
                     <View style={styles.personIdentity}>
                       <AssistantText style={styles.personName}>{baris.userName || 'Praktikan'}</AssistantText>
                       <AssistantText variant="caption" tone="secondary">
-                        {keterangan(baris, dendaPerId, session.lateFineAmount, ditutup)}
+                        {keterangan(baris, session.lateFineAmount, ditutup)}
                       </AssistantText>
                     </View>
                     <StatusPresensiBadge status={baris.status} sesiDitutup={ditutup} />
