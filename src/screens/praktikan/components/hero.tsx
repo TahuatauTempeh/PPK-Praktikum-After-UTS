@@ -23,7 +23,7 @@ export function Hero({ judul, watermark, statistik, sapaan, keterangan }: HeroPr
   return (
     <HeroCard
       backgroundColor={theme.colors.glassHero}
-      watermark={<Ikon nama={watermark} ukuran={126} warna="#FFFFFF" />}
+      watermark={<Ikon nama={watermark} ukuran={126} warna={theme.colors.onHero} />}
       padding={22}
       gap={10}
     >

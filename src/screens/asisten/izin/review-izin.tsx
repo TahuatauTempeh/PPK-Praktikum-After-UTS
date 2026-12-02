@@ -263,8 +263,7 @@ const gaya = (theme: Theme) => StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    // kolom hanya dikenali dari garisnya, jadi memakai garis tegas DESIGN.md 4.2
-    borderColor: theme.scheme === 'dark' ? '#6B7280' : '#7488A8',
+    borderColor: theme.colors.inputBorder,
     borderRadius: tokens.radius.control,
     color: theme.colors.textPrimary,
     fontFamily: tokens.fonts.regular,

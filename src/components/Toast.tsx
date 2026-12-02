@@ -8,7 +8,7 @@ import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/context/session-context';
-import { useTheme } from '@/theme';
+import { typography, useTheme } from '@/theme';
 
 interface ToastProps {
   visible: boolean;
@@ -151,9 +151,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   message: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...typography.body,
+    fontFamily: typography.label.fontFamily,
     flex: 1,
-    lineHeight: 20,
   },
 });

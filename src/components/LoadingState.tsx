@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { spacing, useTheme } from '@/theme';
+import { spacing, typography, useTheme } from '@/theme';
 
 interface LoadingStateProps {
   message?: string;
@@ -27,8 +27,7 @@ const styles = StyleSheet.create({
     padding: spacing.page,
   },
   message: {
-    fontSize: 14,
-    fontWeight: '500',
+    ...typography.body,
     textAlign: 'center',
   },
 });
