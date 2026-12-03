@@ -132,11 +132,13 @@ export default function TagihanDetailScreen() {
             </View>
 
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Keterlambatan</Text>
+              <Text style={styles.detailLabel}>Alasan tagihan</Text>
               <Text style={styles.detailValue}>
-                {fine.lateMinutes > 0
-                  ? `${Math.round(fine.lateMinutes)} menit melewati batas`
-                  : 'Melewati batas toleransi'}
+                {fine.reason === 'absent'
+                  ? 'Tidak hadir tanpa izin'
+                  : fine.lateMinutes > 0
+                    ? `${Math.round(fine.lateMinutes)} menit melewati batas`
+                    : 'Melewati batas toleransi'}
               </Text>
             </View>
 
@@ -160,7 +162,7 @@ export default function TagihanDetailScreen() {
           <View style={styles.infoBox}>
             <Text style={styles.infoTitle}>Catatan status kehadiran</Text>
             <Text style={styles.infoBody}>
-              Pelunasan denda hanya mengubah status pembayaran menjadi lunas dan tidak mengubah status kehadiran praktikum (tetap tercatat Hadir Terlambat).
+              Pelunasan denda hanya mengubah status pembayaran menjadi lunas dan tidak mengubah status kehadiran praktikum.
             </Text>
           </View>
 

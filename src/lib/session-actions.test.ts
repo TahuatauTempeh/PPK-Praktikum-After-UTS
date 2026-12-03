@@ -26,6 +26,10 @@ jest.mock('firebase/firestore', () => ({
   orderBy: jest.fn(),
 }));
 
+jest.mock('@/lib/payment-service', () => ({
+  assessAbsentFines: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock('@/lib/firebase/firestore', () => ({
   getDb: jest.fn(() => ({})),
   COLLECTIONS: { sessions: 'sessions', laboratories: 'laboratories' },
@@ -146,7 +150,9 @@ describe('openSession', () => {
     expect(updateDocMock).not.toHaveBeenCalled();
   });
 
-  it('mengubah scheduled menjadi open, menyalin kebijakan lab, dan menulis audit di batch yang sama', async () => {
+  it('mengubah scheduled menjadi open, menghitung lateAfter dari waktu buka sesi (bukan startTime), dan menulis audit di batch yang sama', async () => {
+    // 08:40 WIB (sesi tertunda 40 menit dari jadwal 08:00 WIB)
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-01T01:40:00.000Z'));
     getDocMock
       .mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a'))
       .mockResolvedValueOnce(laboratorySnapshot(true, { gracePeriodMinutes: 10, lateFineAmount: 15_000 }));
@@ -155,7 +161,7 @@ describe('openSession', () => {
       success: true,
       message: 'Sesi berhasil dibuka.',
     });
-    // 08.00 WIB + 10 menit = 01.10 UTC
+    // 08:40 WIB + 10 menit = 08:50 WIB (01:50 UTC), bukan 08:10 WIB (01:10 UTC)
     expect(updateDocMock).toHaveBeenCalledWith(
         { collectionName: 'sessions', id: 's1' },
         {
@@ -163,7 +169,7 @@ describe('openSession', () => {
           openedAt: 'SERVER_TS',
           gracePeriodMinutes: 10,
           lateFineAmount: 15_000,
-          lateAfter: { ts: '2026-12-01T01:10:00.000Z' },
+          lateAfter: { ts: '2026-12-01T01:50:00.000Z' },
         }
     );
     expect(logActionMock).toHaveBeenCalledWith(
@@ -176,39 +182,50 @@ describe('openSession', () => {
           status: 'open',
           gracePeriodMinutes: 10,
           lateFineAmount: 15_000,
-          lateAfter: '2026-12-01T01:10:00.000Z',
+          lateAfter: '2026-12-01T01:50:00.000Z',
         }
     );
     expect(batch.commit).toHaveBeenCalled();
   });
 
-  it('lab lama tanpa kebijakan memakai default 15 menit dan Rp10.000', async () => {
+  it('lab lama tanpa kebijakan memakai default 15 menit dari waktu buka dan Rp10.000', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-01T01:40:00.000Z'));
     getDocMock
       .mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a'))
       .mockResolvedValueOnce(laboratorySnapshot(true));
 
     await openSession('s1');
 
+    // 08:40 WIB + 15 menit = 08:55 WIB (01:55 UTC)
     expect(updateDocMock).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
           gracePeriodMinutes: 15,
           lateFineAmount: 10_000,
-          lateAfter: { ts: '2026-12-01T01:15:00.000Z' },
+          lateAfter: { ts: '2026-12-01T01:55:00.000Z' },
         })
     );
   });
 
-  it('menolak sesi dengan jam mulai tidak valid', async () => {
+  it('tetap membuka sesi meskipun startTime non-standar atau tertunda dari jadwal', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-01T01:40:00.000Z'));
     getDocMock
       .mockResolvedValueOnce(sessionSnapshot('scheduled', 'lab-a', { startTime: '25:00' }))
       .mockResolvedValueOnce(laboratorySnapshot(true));
 
     const result = await openSession('s1');
 
-    expect(result.success).toBe(false);
-    expect(result.message).toContain('jam mulai sesi tidak valid');
-    expect(updateDocMock).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: true,
+      message: 'Sesi berhasil dibuka.',
+    });
+    expect(updateDocMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          status: 'open',
+          lateAfter: { ts: '2026-12-01T01:55:00.000Z' },
+        })
+    );
   });
 
   it('menolak Asprak yang bukan penanggung jawab sesi', async () => {
@@ -300,8 +317,10 @@ describe('closeSession', () => {
     expect(updateDocMock).not.toHaveBeenCalled();
   });
 
-  it('mengubah open menjadi closed dan menulis audit log', async () => {
+  it('mengubah open menjadi closed, menulis audit log, dan memanggil assessAbsentFines', async () => {
     getDocMock.mockResolvedValueOnce(sessionSnapshot('open'));
+    const { assessAbsentFines } = jest.requireMock('@/lib/payment-service');
+    const mockAssess = jest.mocked(assessAbsentFines);
 
     await expect(closeSession('s1')).resolves.toEqual({
       success: true,
@@ -319,6 +338,7 @@ describe('closeSession', () => {
         { status: 'open' },
         { status: 'closed' }
     );
+    expect(mockAssess).toHaveBeenCalledWith('s1');
   });
 
   it('mengembalikan pesan aman saat Firestore gagal', async () => {

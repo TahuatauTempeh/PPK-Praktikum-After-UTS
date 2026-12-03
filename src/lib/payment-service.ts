@@ -78,7 +78,8 @@ export function toFine(id: string, data: DocumentData): Fine {
     sessionDate: asString(data.sessionDate),
     classId: asString(data.classId),
     laboratoryId: asString(data.laboratoryId),
-    attendanceId: asString(data.attendanceId) || id,
+    attendanceId: data.attendanceId === null ? null : (asString(data.attendanceId) || id),
+    reason: data.reason === 'absent' ? 'absent' : 'late',
     lateMinutes: asNumber(data.lateMinutes),
     amount: asNumber(data.amount),
     status: normalizeFineStatus(data.status),
@@ -342,13 +343,9 @@ export async function createFinePayment(
   }
 }
 
-/**
- * Memicu pengiriman notifikasi `fine-created` lewat backend (serverless Vercel).
- * Bersifat idempoten (dedupe `fine-created:{fineId}`) dan best-effort agar tidak
- * menggagalkan alur presensi bila jaringan push sedang bermasalah.
- */
-export async function notifyFineCreated(
-  fineId: string,
+async function postAuthorizedBackend(
+  path: string,
+  payload: Record<string, unknown>,
   options: CreateFinePaymentOptions = {}
 ): Promise<boolean> {
   const baseUrl = (
@@ -360,21 +357,74 @@ export async function notifyFineCreated(
     .replace(/\/+$/, '');
 
   const currentUser = getFirebaseAuth().currentUser;
-  if (!baseUrl || !currentUser || !fineId) return false;
+  if (!baseUrl || !currentUser) return false;
+
+  // Pakai AbortController manual karena AbortSignal.timeout belum dijamin tersedia di Hermes Android.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
 
   try {
     const idToken = await currentUser.getIdToken();
     const fetchFn = options.fetchFn ?? fetch;
-    const response = await fetchFn(`${baseUrl}/api/payments/notify-fine`, {
+    const response = await fetchFn(`${baseUrl}${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${idToken}`,
       },
-      body: JSON.stringify({ fineId }),
+      body: JSON.stringify(payload),
+      signal: controller.signal,
     });
     return response.ok;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/**
+ * Memicu pengiriman notifikasi `fine-created` lewat backend (serverless Vercel).
+ * Bersifat idempoten (dedupe `fine-created:{fineId}`) dan best-effort agar tidak
+ * menggagalkan alur presensi bila jaringan push sedang bermasalah.
+ */
+export async function notifyFineCreated(
+  fineId: string,
+  options: CreateFinePaymentOptions = {}
+): Promise<boolean> {
+  if (!fineId) return false;
+  return postAuthorizedBackend('/api/payments/notify-fine', { fineId }, options);
+}
+
+/**
+ * Meminta backend menilai praktikan yang tidak hadir setelah sesi ditutup
+ * untuk otomatis membuatkan tagihan denda dan mengirim push notification `fine-created`.
+ */
+export async function assessAbsentFines(
+  sessionId: string,
+  options: CreateFinePaymentOptions = {}
+): Promise<boolean> {
+  if (!sessionId) return false;
+  return postAuthorizedBackend(
+    '/api/payments/assess-absent-fines',
+    { sessionId },
+    options
+  );
+}
+
+/**
+ * Meminta backend menilai apakah penolakan izin pada sesi yang sudah tutup
+ * perlu menerbitkan tagihan denda alpa. Perubahan izin disetujui menjadi `excused`
+ * kini ditangani atomik di transaksi Firestore `tinjauIzin`.
+ */
+export async function assessRejectedPermissionFine(
+  permissionId: string,
+  options: CreateFinePaymentOptions = {}
+): Promise<boolean> {
+  if (!permissionId) return false;
+  return postAuthorizedBackend(
+    '/api/payments/assess-rejected-fine',
+    { permissionId },
+    options
+  );
 }

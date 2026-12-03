@@ -13,6 +13,7 @@ import { Ikon } from '@/screens/praktikan/components/ikon';
 import { radius, typography, useTheme } from '@/theme';
 import type { NotificationStatus } from '@/types';
 
+// Pemetaan status izin notifikasi ke label Indonesia dan tone warna StatusBadge
 const STATUS_BADGE: Record<NotificationStatus, { label: string; tone: StatusTone }> = {
   granted: { label: 'Aktif', tone: 'success' },
   blocked: { label: 'Ditolak', tone: 'error' },
@@ -23,6 +24,7 @@ const STATUS_BADGE: Record<NotificationStatus, { label: string; tone: StatusTone
   idle: { label: 'Belum diizinkan', tone: 'neutral' },
 };
 
+// Kartu status & tombol kontrol notifikasi di layar Profil (dinamis sesuai kondisi perangkat/izin)
 export function NotificationSettings(): React.JSX.Element {
   const theme = useTheme();
   const { status, enableNotifications, openSettings, refresh } = useNotifications();

@@ -50,6 +50,7 @@ const BASE_FINE: Fine = {
   classId: 'C1',
   laboratoryId: 'L1',
   attendanceId: 'S1_u-1',
+  reason: 'late',
   lateMinutes: 11,
   amount: 10000,
   status: 'unpaid',

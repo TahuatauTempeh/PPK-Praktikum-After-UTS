@@ -21,7 +21,7 @@ const {
 } = require('firebase/firestore');
 
 const RULES = path.join(__dirname, '../../firestore.rules');
-const EXPECTED_SCENARIOS = 50;
+const EXPECTED_SCENARIOS = 52;
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 const [host, portText] = emulatorHost.split(':');
 const port = Number(portText ?? 8080);
@@ -365,6 +365,19 @@ function presensiTerlambat(db, sessionId, userId, { tanpaDenda = false, fine = {
       assertFails(setDoc(doc(p2, 'kesanPesan', 'k1_p2'), {
         sessionId: 'k1', classId: 'c1', userId: 'p2', userName: 'Praktikan Dua',
         text: 'Materinya jelas sekali.', aiLabel: null, aiConfidence: null, createdAt: serverTimestamp(),
+      })));
+
+    // ─── Sprint 4 (Dev 2/4): izin pada sesi tertutup & denda alpa ───────────────
+    // Session 'k1' sudah status 'closed' (di-setup di atas)
+    await cek('pengajuan izin pada sesi closed ditolak', () =>
+      assertFails(setDoc(doc(p1, 'permissionRequests', 'izin-closed'), {
+        sessionId: 'k1', userId: 'p1', userName: 'Praktikan Satu',
+        reason: 'Lupa.', status: 'pending',
+      })));
+    await cek('pengajuan izin pada sesi tidak ada ditolak', () =>
+      assertFails(setDoc(doc(p1, 'permissionRequests', 'izin-none'), {
+        sessionId: 'tidak-ada', userId: 'p1', userName: 'Praktikan Satu',
+        reason: 'Lupa.', status: 'pending',
       })));
 
     const bukaDenganSnapshot = {

@@ -57,6 +57,7 @@ describe('TagihanScreen', () => {
       classId: 'C1',
       laboratoryId: 'L1',
       attendanceId: 'S1_u-praktikan-1',
+      reason: 'late',
       lateMinutes: 12,
       amount: 10000,
       status: 'unpaid',

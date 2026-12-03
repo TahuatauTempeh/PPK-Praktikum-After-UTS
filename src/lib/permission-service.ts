@@ -11,6 +11,7 @@ import {
   Timestamp,
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -26,6 +27,7 @@ import {
 import { logActionInBatch, logActionInTransaction } from '@/lib/firebase/audit';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
+import { assessRejectedPermissionFine } from '@/lib/payment-service';
 
 export type PermissionStatus = 'pending' | 'approved' | 'rejected';
 
@@ -141,6 +143,29 @@ function kodeGalat(error: unknown): string {
 }
 
 /**
+ * Mengembalikan true jika sesi di server sudah berstatus `closed`.
+ * Mengembalikan false bila dokumen tidak ditemukan atau server tidak terjangkau (offline/timeout),
+ * agar pengajuan izin offline tidak terblokir di sisi klien.
+ */
+async function cekSesiDitutupDiServer(sessionId: string): Promise<boolean> {
+  const permintaan = getDoc(doc(getDb(), COLLECTIONS.sessions, sessionId));
+  try {
+    const hasil = await denganBatasWaktu<DocumentSnapshot<DocumentData> | null>(
+      permintaan,
+      BATAS_SERVER_MS,
+      null
+    );
+    return Boolean(hasil?.exists() && hasil.data()?.status === 'closed');
+  } catch (error) {
+    if (kodeGalat(error) === 'unavailable') return false;
+    throw error;
+  } finally {
+    // query yang kalah balapan tetap berjalan; galatnya jangan sampai jadi unhandled rejection
+    permintaan.catch(() => undefined);
+  }
+}
+
+/**
  * true/false dari server, atau null bila server tidak terjangkau (offline atau terlalu lama).
  * Galat lain seperti permission-denied tetap dilempar.
  */
@@ -181,6 +206,12 @@ export async function ajukanIzin(input: AjukanIzinInput): Promise<HasilAjukan> {
   if (input.sesiBerizin.has(input.sessionId)) throw galat(KODE.duplikat);
   const gandaDiServer = await cekGandaDiServer(input.userId, input.sessionId);
   if (gandaDiServer) throw galat(KODE.duplikat);
+
+  // Tolak izin pada sesi yang sudah ditutup (server-side check).
+  // Kita cek di server supaya tidak bisa dibypass lewat manipulasi klien.
+  // Bila server tidak terjangkau (offline), biarkan izin masuk (akan diverifikasi nanti oleh rules).
+  const sesiTertutup = await cekSesiDitutupDiServer(input.sessionId);
+  if (sesiTertutup) throw galat(KODE.tidakValid);
 
   const ref = doc(collection(getDb(), COLLECTIONS.permissionRequests));
   const data = {
@@ -275,6 +306,16 @@ export async function tinjauIzin({ id, keputusan, catatan, reviewerId }: TinjauI
       logActionInTransaction(tx, 'EXCUSE_ATTENDANCE', COLLECTIONS.attendance, attendanceId, null, izinTercatat);
     }
   });
+
+  // Jika izin ditolak pada sesi yang sudah ditutup, minta backend menilai denda alpa.
+  // Dilakukan di luar transaksi agar tidak memperlama lock Firestore.
+  if (keputusan === 'rejected') {
+    try {
+      await assessRejectedPermissionFine(id);
+    } catch {
+      // best-effort: abaikan error jaringan
+    }
+  }
 }
 
 type Berhenti = () => void;

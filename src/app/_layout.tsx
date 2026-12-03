@@ -21,9 +21,11 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { missingFirebaseEnvKeys } from '@/lib/firebase/app';
 import { canManageLabs, canRunSessions, homeHrefFor } from '@/lib/roles';
 
+// Tahan splash screen sampai font Inter dan status autentikasi awal selesai dimuat
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+    // Muat varian font Inter sebelum merender navigator utama
     const [loaded, error] = useFonts({
         Inter_400Regular,
         Inter_500Medium,
@@ -40,6 +42,8 @@ export default function RootLayout() {
     );
 }
 
+// Susun provider global dari luar ke dalam:
+// Auth -> Notifikasi (butuh Auth) -> Session -> Tema -> Navigator + ToastContainer
 function ThemedRoot() {
     const colorScheme = useColorScheme();
 
@@ -61,12 +65,14 @@ function ThemedRoot() {
 function RootNavigator() {
     const { status, profile, profileError, signOut, refreshProfile } = useAuth();
 
+    // Tutup splash screen begitu pengecekan sesi awal selesai
     useEffect(() => {
         if (status !== 'loading') {
             void SplashScreen.hideAsync();
         }
     }, [status]);
 
+    // Guard awal: hentikan navigasi jika variabel .env Firebase belum lengkap
     if (missingFirebaseEnvKeys.length > 0) {
         return (
             <ErrorState
@@ -103,6 +109,9 @@ function RootNavigator() {
         );
     }
 
+    // Stack.Protected mengunci grup rute berdasarkan peran user yang sedang login;
+    // pengguna yang belum login otomatis diarahkan ke (auth), sedangkan yang sudah login
+    // hanya bisa mengakses rute sesuai rolenya.
     return (
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={!profile} redirectTo={homeHrefFor(profile)}>

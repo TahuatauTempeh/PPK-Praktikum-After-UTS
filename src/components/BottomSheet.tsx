@@ -28,9 +28,11 @@ interface BottomSheetProps {
 
 export function BottomSheet({ visible, title, onClose, children }: BottomSheetProps) {
   const theme = useTheme();
+  // Nilai animasi posisi vertikal sheet (mulai dari luar layar bawah) & opasitas backdrop
   const [slideAnim] = useState(() => new Animated.Value(SCREEN_HEIGHT));
   const [backdropAnim] = useState(() => new Animated.Value(0));
 
+  // Jalankan animasi masuk/keluar paralel saat prop visible berubah
   useEffect(() => {
     if (visible) {
       Animated.parallel([
@@ -62,6 +64,7 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
     }
   }, [visible, slideAnim, backdropAnim]);
 
+  // Tangani gesture tarik ke bawah: tutup jika ditarik > 100px, jika tidak pantulkan kembali
   const panResponder = useMemo(
     () =>
       PanResponder.create({

@@ -51,7 +51,9 @@ function clearLastNotificationResponse(): void {
   void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
 }
 
+// Observer global untuk menangani ketukan notifikasi (cold-start maupun background)
 export function useNotificationObserver(): void {
+  // Mencegah respons notifikasi cold-start dieksekusi lebih dari satu kali
   const handledLastResponseRef = useRef(false);
 
   useEffect(() => {

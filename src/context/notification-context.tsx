@@ -58,8 +58,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
       try {
         const currentStatus = knownStatus ?? (await checkNotificationPermission());
+        // Guard race-condition: abaikan hasil operasi lama jika sudah ada operasi baru
         if (opId !== operationCountRef.current) return;
 
+        // Jika izin dicabut/ditolak, bersihkan token di Firestore hanya bila token itu milik perangkat ini
         if (currentStatus !== 'granted') {
           setStatus(currentStatus);
           setToken(null);
@@ -88,6 +90,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           return;
         }
 
+        // Izin aktif: ambil ExpoPushToken lalu simpan ke Firestore jika berubah dari token tersimpan
         const pushToken = await getExpoPushToken();
         if (opId !== operationCountRef.current) return;
 

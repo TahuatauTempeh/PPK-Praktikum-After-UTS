@@ -6,6 +6,9 @@
  * Hanya asisten yang boleh memanggil fungsi ini (enforced oleh Security Rules di Firestore).
  * Saat dibuka, kebijakan lab (grace period, denda) disalin ke sesi beserta `lateAfter`,
  * batas tepat waktu yang dipakai presensi dan rules (PRD S4 D-06, BR-07).
+ * `lateAfter` dihitung dari waktu saat sesi benar-benar dibuka (`new Date()`) + grace period
+ * karena praktikum dapat tertunda atau asisten membuka sesi lebih lambat dari jadwal (`startTime`).
+ * Saat ditutup, otomatis menilai denda alpa untuk praktikan yang tidak hadir tanpa izin.
  */
 
 import {
@@ -27,7 +30,8 @@ import { logActionInBatch } from '@/lib/firebase/audit';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
 import { resolveLabPolicy } from '@/lib/laboratory-policy';
-import { batasTepatWaktu, tanggalSesi, waktuMulaiSesi } from '@/lib/lateness';
+import { batasTepatWaktu, tanggalSesi } from '@/lib/lateness';
+import { assessAbsentFines } from '@/lib/payment-service';
 import type { SessionStatus, UserRole } from '@/types';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -109,6 +113,7 @@ export function bolehKelolaSesi(
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// Ambil satu dokumen sesi dari Firestore; mengembalikan null jika ID tidak ditemukan
 async function fetchSession(sessionId: string): Promise<FirestoreSession | null> {
   const snap = await getDoc(doc(getDb(), COLLECTIONS.sessions, sessionId));
   if (!snap.exists()) return null;
@@ -120,6 +125,10 @@ export const LAB_INACTIVE_MESSAGE =
   'Laboratorium sesi tidak aktif. Aktifkan laboratorium atau pilih laboratorium lain.';
 
 // ─── Buka sesi (scheduled → open) ────────────────────────────────────────────
+// Cara kerja:
+// 1. Cek dokumen sesi ada dan statusnya masih 'scheduled'.
+// 2. Pastikan sesi sudah memiliki laboratorium yang aktif (BR-10).
+// 3. Ubah status ke 'open' dengan timestamp server, lalu catat ke auditLogs.
 
 export async function openSession(
   sessionId: string,
@@ -152,12 +161,10 @@ export async function openSession(
       return { success: false, message: LAB_INACTIVE_MESSAGE };
     }
 
-    const mulai = waktuMulaiSesi(tanggalSesi(session.date), session.startTime);
-    if (!mulai) {
-      return { success: false, message: JADWAL_TIDAK_VALID_MESSAGE };
-    }
     const kebijakan = resolveLabPolicy(laboratorySnapshot.data());
-    const lateAfter = batasTepatWaktu(mulai, kebijakan.gracePeriodMinutes);
+    // lateAfter dihitung dari waktu buka sesi (new Date()) + grace period, bukan dari startTime jadwal.
+    // Praktikum bisa tertunda; aturan ketat menilai dari saat sesi benar-benar dibuka.
+    const lateAfter = batasTepatWaktu(new Date(), kebijakan.gracePeriodMinutes);
 
     const before = { status: session.status };
     const after = {
@@ -186,6 +193,10 @@ export async function openSession(
 }
 
 // ─── Tutup sesi (open → closed) ──────────────────────────────────────────────
+// Cara kerja: validasi status harus 'open', ubah menjadi 'closed' + closedAt server,
+// lalu catat perubahan status ke koleksi auditLogs.
+// Setelah commit, panggil assessAbsentFines (best-effort, 8s timeout) untuk
+// otomatis membuat tagihan denda alpa pada praktikan yang tidak hadir tanpa izin.
 
 export async function closeSession(
   sessionId: string,
@@ -217,6 +228,18 @@ export async function closeSession(
     });
     logActionInBatch(batch, 'CLOSE_SESSION', COLLECTIONS.sessions, sessionId, before, after);
     await batch.commit();
+
+    // Best-effort: panggil backend untuk menilai denda alpa.
+    // Static import; test environment mocks firebase/auth & AsyncStorage via jest.setup.ts.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8_000);
+    try {
+      await assessAbsentFines(sessionId);
+    } catch {
+      // abaikan error jaringan/timeout; tidak gagalkan tutup sesi
+    } finally {
+      clearTimeout(timer);
+    }
 
     return { success: true, message: 'Sesi berhasil ditutup.' };
   } catch (err) {
