@@ -19,13 +19,14 @@ import {
 
 import { useAuth } from '@/context/auth-context';
 import { useTabBarInset } from '@/context/tab-bar-inset';
+import { listenAllClasses } from '@/lib/class-service';
 import { listenCourses, setCourseActive } from '@/lib/course-service';
 import { logActionInBatch } from '@/lib/firebase/audit';
 import { toUserProfile } from '@/lib/firebase/converters';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
 import { HeroCard } from '@/screens/shared/components/hero-card';
-import type { Course, UserProfile, UserRole } from '@/types';
+import type { Course, PracticumClass, UserProfile, UserRole } from '@/types';
 
 import { AdminCourseSheet } from './components/admin-course-sheet';
 import { AdminRoleConfirmation } from './components/admin-role-confirmation';
@@ -78,6 +79,7 @@ export function AdminScreen() {
 
   // ─── State Mata Kuliah ────────────────────────────────────────────────────
   const [courses, setCourses] = useState<Course[]>([]);
+  const [classes, setClasses] = useState<PracticumClass[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState<string | null>(null);
   const [coursesRetryKey, setCoursesRetryKey] = useState(0);
@@ -85,6 +87,8 @@ export function AdminScreen() {
   const [courseSheet, setCourseSheet] = useState<{ mode: 'create' } | { mode: 'edit'; course: Course } | null>(null);
   const [courseNotice, setCourseNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [togglingCourseId, setTogglingCourseId] = useState<string | null>(null);
+
+  useEffect(() => listenAllClasses(setClasses), []);
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -136,6 +140,17 @@ export function AdminScreen() {
     }
     return map;
   }, [courses]);
+
+  const classesByCourseId = useMemo(() => {
+    const map = new Map<string, PracticumClass[]>();
+    for (const item of classes) {
+      if (!item.courseId) continue;
+      const list = map.get(item.courseId) ?? [];
+      list.push(item);
+      map.set(item.courseId, list);
+    }
+    return map;
+  }, [classes]);
 
   const visibleUsers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -750,6 +765,7 @@ export function AdminScreen() {
                           const user = usersById.get(uid);
                           return user ? user.name : uid;
                         });
+                        const linkedClasses = classesByCourseId.get(item.id) ?? [];
 
                         return (
                             <View style={[styles.card, !item.isActive && styles.cardInactive]}>
@@ -811,6 +827,28 @@ export function AdminScreen() {
                                       </AssistantText>
                                   )}
                                 </View>
+
+                                {linkedClasses.length > 0 ? (
+                                    <View style={styles.aslabBlock}>
+                                      <AssistantText variant="caption" tone="secondary">
+                                        Kelas terkait ({linkedClasses.length})
+                                      </AssistantText>
+                                      <View style={styles.aslabChips}>
+                                        {linkedClasses.map((kelas) => (
+                                            <View
+                                                key={kelas.id}
+                                                style={[styles.badge, { backgroundColor: theme.colors.neutralSoft }]}
+                                            >
+                                              <AssistantText
+                                                  style={[styles.badgeText, { color: theme.colors.textPrimary }]}
+                                              >
+                                                {kelas.name}
+                                              </AssistantText>
+                                            </View>
+                                        ))}
+                                      </View>
+                                    </View>
+                                ) : null}
                               </View>
 
                               <View style={styles.actionsRow}>

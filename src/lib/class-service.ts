@@ -29,6 +29,7 @@ function toPracticumClass(snapshot: DocumentSnapshot<DocumentData>): PracticumCl
     name: typeof data.name === 'string' ? data.name : '',
     description: typeof data.description === 'string' ? data.description : '',
     assistantId: typeof data.assistantId === 'string' ? data.assistantId : '',
+    courseId: typeof data.courseId === 'string' ? data.courseId : '',
     createdAt: data.createdAt ?? '',
   };
 }
@@ -98,6 +99,7 @@ export async function createClass(input: CreateClassInput): Promise<PracticumCla
   const name = requireNonEmpty(input.name, 'Nama kelas');
   const assistantId = requireNonEmpty(input.assistantId, 'ID asisten');
   const description = input.description.trim();
+  const courseId = (input.courseId ?? '').trim();
 
   try {
     const db = getDb();
@@ -106,6 +108,7 @@ export async function createClass(input: CreateClassInput): Promise<PracticumCla
       name,
       description,
       assistantId,
+      courseId,
       createdAt: serverTimestamp(),
     };
 
@@ -117,14 +120,14 @@ export async function createClass(input: CreateClassInput): Promise<PracticumCla
       COLLECTIONS.classes,
       classRef.id,
       null,
-      { name, description, assistantId }
+      { name, description, assistantId, courseId }
     );
     await batch.commit();
 
     const createdSnap = await getDoc(classRef);
     return createdSnap.exists()
       ? toPracticumClass(createdSnap)
-      : { id: classRef.id, name, description, assistantId, createdAt: new Date().toISOString() };
+      : { id: classRef.id, name, description, assistantId, courseId, createdAt: new Date().toISOString() };
   } catch (error) {
     rethrowServiceError(error);
   }
@@ -151,19 +154,22 @@ export async function updateClass(
       input.name !== undefined ? requireNonEmpty(input.name, 'Nama kelas') : current.name;
     const nextDescription =
       input.description !== undefined ? input.description.trim() : current.description;
+    const nextCourseId =
+      input.courseId !== undefined ? input.courseId.trim() : (current.courseId ?? '');
 
     const batch = writeBatch(db);
     batch.update(classRef, {
       name: nextName,
       description: nextDescription,
+      courseId: nextCourseId,
     });
     logActionInBatch(
       batch,
       'UPDATE',
       COLLECTIONS.classes,
       cleanId,
-      { name: current.name, description: current.description },
-      { name: nextName, description: nextDescription }
+      { name: current.name, description: current.description, courseId: current.courseId ?? '' },
+      { name: nextName, description: nextDescription, courseId: nextCourseId }
     );
     await batch.commit();
 
@@ -171,6 +177,7 @@ export async function updateClass(
       ...current,
       name: nextName,
       description: nextDescription,
+      courseId: nextCourseId,
     };
   } catch (error) {
     rethrowServiceError(error);
@@ -197,7 +204,12 @@ export async function deleteClass(classId: string, _performedBy?: string): Promi
       'DELETE',
       COLLECTIONS.classes,
       cleanId,
-      { name: current.name, description: current.description, assistantId: current.assistantId },
+      {
+        name: current.name,
+        description: current.description,
+        assistantId: current.assistantId,
+        courseId: current.courseId ?? '',
+      },
       null
     );
     await batch.commit();

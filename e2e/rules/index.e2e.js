@@ -20,7 +20,7 @@ const {
 } = require('firebase/firestore');
 
 const RULES = path.join(__dirname, '../../firestore.rules');
-const EXPECTED_SCENARIOS = 31;
+const EXPECTED_SCENARIOS = 39;
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 const [host, portText] = emulatorHost.split(':');
 const port = Number(portText ?? 8080);
@@ -311,6 +311,24 @@ function validAttendance(sessionId, overrides = {}) {
         name: 'Test',
         isActive: true,
       })));
+    await cek('asprak ditolak membuat atau memperbarui course meski payload valid', async () => {
+      const validCourse = {
+        code: 'IF401',
+        name: 'Kecerdasan Buatan',
+        semester: '2026/2027-Ganjil',
+        aslabIds: ['aslab1'],
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await assertFails(setDoc(doc(asprak1, 'courses', 'c-asprak-valid'), validCourse));
+      await assertFails(updateDoc(doc(asprak1, 'courses', 'c-if201'), {
+        isActive: false,
+        updatedAt: serverTimestamp(),
+      }));
+      await assertFails(setDoc(doc(a1, 'courses', 'c-asisten-valid'), validCourse));
+      await assertFails(setDoc(doc(p1, 'courses', 'c-p1-valid'), validCourse));
+    });
     await cek('praktikan ditolak menghapus laboratorium atau menulis labMemberships', () =>
       assertFails(deleteDoc(doc(p1, 'laboratories', 'lab-a'))));
     await cek('aslab dapat membaca fines dan paymentTransactions', async () => {
@@ -338,6 +356,138 @@ function validAttendance(sessionId, overrides = {}) {
         roleUpdatedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })));
+
+    await cek('aslab dapat membuat dan memperbarui courses yang valid', async () => {
+      await assertSucceeds(setDoc(doc(aslab1, 'courses', 'c-if301'), {
+        code: 'IF301',
+        name: 'Pemrograman Web',
+        semester: '2026/2027-Ganjil',
+        aslabIds: ['aslab1'],
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+      await assertSucceeds(updateDoc(doc(aslab1, 'courses', 'c-if301'), {
+        name: 'Pemrograman Web Lanjut',
+        aslabIds: ['aslab1', 'adm1'],
+        isActive: false,
+        updatedAt: serverTimestamp(),
+      }));
+      // Dokumen lama tanpa createdAt tetap dapat diperbarui selama createdAt tidak ditambah/diubah.
+      await assertSucceeds(updateDoc(doc(aslab1, 'courses', 'c-if201'), {
+        isActive: true,
+        updatedAt: serverTimestamp(),
+      }));
+    });
+    await cek('admin dapat membuat dan memperbarui courses yang valid', async () => {
+      await assertSucceeds(setDoc(doc(adm1, 'courses', 'c-if302'), {
+        code: 'IF302',
+        name: 'Jaringan Komputer',
+        semester: '2026/2027-Genap',
+        aslabIds: [],
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+      await assertSucceeds(updateDoc(doc(adm1, 'courses', 'c-if302'), {
+        semester: '2026/2027-Ganjil',
+        updatedAt: serverTimestamp(),
+      }));
+    });
+    await cek('course dengan field tidak valid, ekstra, ubah createdAt, atau delete ditolak', async () => {
+      await assertFails(setDoc(doc(aslab1, 'courses', 'c-long-code'), {
+        code: 'A'.repeat(21),
+        name: 'Kode Terlalu Panjang',
+        semester: '2026/2027-Ganjil',
+        aslabIds: [],
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+      await assertFails(setDoc(doc(aslab1, 'courses', 'c-extra'), {
+        code: 'IF402',
+        name: 'Ekstra Field',
+        semester: '2026/2027-Ganjil',
+        aslabIds: [],
+        isActive: true,
+        extra: 'pollute',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+      await assertFails(updateDoc(doc(aslab1, 'courses', 'c-if301'), {
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+      await assertFails(deleteDoc(doc(aslab1, 'courses', 'c-if301')));
+    });
+    await cek('asisten dapat membuat dan memperbarui kelas dengan courseId valid', async () => {
+      await assertSucceeds(setDoc(doc(a1, 'classes', 'c-with-course'), {
+        name: 'Basis Data A',
+        description: 'Kelas pagi',
+        assistantId: 'a1',
+        courseId: 'c-if201',
+        createdAt: serverTimestamp(),
+      }));
+      await assertSucceeds(updateDoc(doc(a1, 'classes', 'c-with-course'), {
+        name: 'Basis Data A Revisi',
+        description: 'Kelas siang',
+        courseId: 'c-if301',
+      }));
+    });
+    await cek('asisten dapat membuat kelas tanpa courseId dan memperbarui kelas lama', async () => {
+      await assertSucceeds(setDoc(doc(a1, 'classes', 'c-no-course-empty'), {
+        name: 'IF-3B',
+        description: '',
+        assistantId: 'a1',
+        courseId: '',
+        createdAt: serverTimestamp(),
+      }));
+      await assertSucceeds(setDoc(doc(a1, 'classes', 'c-no-course-omitted'), {
+        name: 'IF-3C',
+        assistantId: 'a1',
+        createdAt: serverTimestamp(),
+      }));
+      await assertSucceeds(updateDoc(doc(a1, 'classes', 'c1'), {
+        name: 'IF-3A Revisi',
+        description: 'Deskripsi lama',
+        courseId: '',
+      }));
+    });
+    await cek('kelas dengan courseId yang tidak ada ditolak saat create maupun update', async () => {
+      await assertFails(setDoc(doc(a1, 'classes', 'c-bad-course'), {
+        name: 'Kelas Invalid',
+        description: '',
+        assistantId: 'a1',
+        courseId: 'c-tidak-ada',
+        createdAt: serverTimestamp(),
+      }));
+      await assertFails(updateDoc(doc(a1, 'classes', 'c-no-course-empty'), {
+        courseId: 'c-tidak-ada',
+      }));
+    });
+    await cek('kelas menolak ubah assistantId/createdAt, field ekstra, atau tulis oleh praktikan', async () => {
+      await assertFails(updateDoc(doc(a1, 'classes', 'c-with-course'), {
+        assistantId: 'aslab1',
+      }));
+      await assertFails(updateDoc(doc(a1, 'classes', 'c-with-course'), {
+        createdAt: serverTimestamp(),
+      }));
+      await assertFails(setDoc(doc(a1, 'classes', 'c-extra'), {
+        name: 'Kelas Ekstra',
+        description: '',
+        assistantId: 'a1',
+        courseId: '',
+        extra: 'pollute',
+        createdAt: serverTimestamp(),
+      }));
+      await assertFails(setDoc(doc(p1, 'classes', 'c-p1'), {
+        name: 'Kelas Praktikan',
+        description: '',
+        assistantId: 'p1',
+        courseId: '',
+        createdAt: serverTimestamp(),
+      }));
+    });
 
     for (const [name, status] of hasil) {
       console.log(`${status}  ${name}`);

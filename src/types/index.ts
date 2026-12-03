@@ -97,6 +97,8 @@ export interface PracticumClass {
   name: string;
   description: string;
   assistantId: string;
+  /** Mata kuliah induk kelas ini; opsional agar kelas lama Sprint 2-3 tetap valid. */
+  courseId?: string;
   createdAt: TimestampValue;
 }
 
@@ -105,12 +107,15 @@ export interface CreateClassInput {
   name: string;
   description: string;
   assistantId: string;
+  /** Opsional: ID mata kuliah (`courses/{courseId}`) yang menaungi kelas ini. */
+  courseId?: string;
 }
 
 /** Input untuk memperbarui kelas */
 export interface UpdateClassInput {
   name?: string;
   description?: string;
+  courseId?: string;
 }
 
 /** Dokumen pada koleksi `enrollments/{enrollmentId}` */

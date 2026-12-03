@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { onSnapshot, writeBatch } from 'firebase/firestore';
 import React from 'react';
 
+import { listenAllClasses } from '@/lib/class-service';
 import {
   createCourse,
   listenCourses,
@@ -9,7 +10,7 @@ import {
   updateCourse,
 } from '@/lib/course-service';
 import { logActionInBatch } from '@/lib/firebase/audit';
-import type { Course } from '@/types';
+import type { Course, PracticumClass } from '@/types';
 
 import { AdminScreen } from './admin-screen';
 
@@ -21,6 +22,10 @@ jest.mock('firebase/firestore', () => ({
   query: jest.fn(),
   serverTimestamp: jest.fn(() => 'SERVER_TS'),
   writeBatch: jest.fn(),
+}));
+
+jest.mock('@/lib/class-service', () => ({
+  listenAllClasses: jest.fn(),
 }));
 
 jest.mock('@/lib/course-service', () => ({
@@ -63,10 +68,22 @@ jest.mock('@/lib/firebase/audit', () => ({ logActionInBatch: jest.fn() }));
 const onSnapshotMock = jest.mocked(onSnapshot);
 const writeBatchMock = jest.mocked(writeBatch);
 const logActionInBatchMock = jest.mocked(logActionInBatch);
+const listenAllClassesMock = jest.mocked(listenAllClasses);
 const listenCoursesMock = jest.mocked(listenCourses);
 const createCourseMock = jest.mocked(createCourse);
 const updateCourseMock = jest.mocked(updateCourse);
 const setCourseActiveMock = jest.mocked(setCourseActive);
+
+const SAMPLE_CLASSES: PracticumClass[] = [
+  {
+    id: 'cls-1',
+    name: 'Basis Data A',
+    description: '',
+    assistantId: 'u-ap',
+    courseId: 'c-if201',
+    createdAt: '',
+  },
+];
 
 const batch = { update: jest.fn(), commit: jest.fn().mockResolvedValue(undefined) };
 
@@ -113,6 +130,10 @@ describe('AdminScreen (Sprint 4 aslab/asprak & mata kuliah)', () => {
           userDoc('u-al2', 'Dina', 'L02', 'dina@test.local', 'aslab'),
         ],
       });
+      return () => {};
+    });
+    listenAllClassesMock.mockImplementation((onData) => {
+      onData(SAMPLE_CLASSES);
       return () => {};
     });
     listenCoursesMock.mockImplementation((onData) => {
@@ -194,6 +215,8 @@ describe('AdminScreen (Sprint 4 aslab/asprak & mata kuliah)', () => {
 
     expect(screen.getByText('Basis Data')).toBeTruthy();
     expect(screen.getByText('Rina')).toBeTruthy();
+    expect(screen.getByText('Kelas terkait (1)')).toBeTruthy();
+    expect(screen.getByText('Basis Data A')).toBeTruthy();
     expect(screen.getByText('Belum ada Aslab pengampu')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('admin-tambah-course'));

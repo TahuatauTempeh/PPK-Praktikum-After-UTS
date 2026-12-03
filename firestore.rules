@@ -89,10 +89,45 @@ service cloud.firestore {
     }
 
     // ─── 2. Classes Collection (Dev 2) ──────────────────────────────────────
+    // Model data:
+    //   - name: string (wajib, 1..100 karakter)
+    //   - description: string (opsional, 0..500 karakter; dokumen lama boleh tanpa field ini)
+    //   - assistantId: string (wajib, 1..128 karakter; immutable setelah create)
+    //   - courseId: string (opsional, '' atau ID dokumen `courses/{courseId}` yang ada)
+    //   - createdAt: timestamp (wajib == request.time saat create; immutable saat update)
+    //   - updatedAt: timestamp (opsional pada dokumen seed/lama; ditolak saat create)
+
+    function isValidClass(data) {
+      let courseId = data.get('courseId', '');
+      return data.keys().hasOnly([
+          'name', 'description', 'assistantId', 'courseId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll(['name', 'assistantId'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.get('description', '') is string && data.get('description', '').size() <= 500
+        && data.assistantId is string && data.assistantId.size() > 0 && data.assistantId.size() <= 128
+        && courseId is string && courseId.size() <= 128
+        && (
+          courseId == ''
+          || (courseId.matches('^[^/]+$') && exists(/databases/$(database)/documents/courses/$(courseId)))
+        );
+    }
 
     match /classes/{classId} {
       allow read: if isAuthenticated();
-      allow write: if isAsisten();
+      allow create: if isAsisten()
+        && isValidClass(request.resource.data)
+        && (request.resource.data.assistantId == request.auth.uid || isAdmin())
+        && !('updatedAt' in request.resource.data)
+        && request.resource.data.get('createdAt', null) == request.time;
+      allow update: if isAsisten()
+        && isValidClass(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assistantId', 'createdAt'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+          || request.resource.data.updatedAt == request.time
+        );
+      allow delete: if isAsisten();
     }
 
     // ─── 3. Enrollments Collection (Dev 2) ──────────────────────────────────
@@ -146,10 +181,39 @@ service cloud.firestore {
 
     // ─── 4b. Courses Collection (Sprint 4, Dev 1) ───────────────────────────
     // Dibaca semua pengguna login; hanya Aslab/Admin yang menulis. Tanpa hapus permanen.
+    // Model data (sesuai `src/lib/course-helpers.ts`):
+    //   - code: string (wajib, 1..20 karakter)
+    //   - name: string (wajib, 1..80 karakter)
+    //   - semester: string (wajib, 1..40 karakter)
+    //   - aslabIds: list<string> (wajib saat create, maks 50; default [] untuk dokumen lama)
+    //   - isActive: bool (wajib)
+    //   - createdAt: timestamp (wajib == request.time saat create; immutable saat update)
+    //   - updatedAt: timestamp (wajib == request.time saat create dan update)
+
+    function isValidCourse(data) {
+      let aslabIds = data.get('aslabIds', []);
+      return data.keys().hasOnly([
+          'code', 'name', 'semester', 'aslabIds', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll(['code', 'name', 'semester', 'isActive', 'updatedAt'])
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 20
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.semester is string && data.semester.size() > 0 && data.semester.size() <= 40
+        && aslabIds is list && aslabIds.size() <= 50
+        && (aslabIds.size() == 0 || (aslabIds[0] is string && aslabIds[0].size() > 0 && aslabIds[0].size() <= 128))
+        && data.isActive is bool
+        && data.updatedAt == request.time;
+    }
 
     match /courses/{courseId} {
       allow read: if isAuthenticated();
-      allow create, update: if isAslab();
+      allow create: if isAslab()
+        && isValidCourse(request.resource.data)
+        && request.resource.data.keys().hasAll(['aslabIds', 'createdAt'])
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAslab()
+        && isValidCourse(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt']);
       allow delete: if false;
     }
 

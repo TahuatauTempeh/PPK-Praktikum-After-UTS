@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -7,9 +7,10 @@ import {
   getClassesByAssistant,
   updateClass,
 } from '@/lib/class-service';
+import { listenCourses } from '@/lib/course-service';
 import { formatShortDate } from '@/lib/praktikum-helpers';
 import { tokens, useTheme, useThemedStyles, type Theme } from '@/theme';
-import { type PracticumClass } from '@/types';
+import { type Course, type PracticumClass } from '@/types';
 
 import { AssistantScreen } from '../components/assistant-screen';
 import { AssistantText } from '../components/assistant-text';
@@ -41,11 +42,19 @@ export default function ClassListScreen({
   const theme = useTheme();
   const styles = useThemedStyles(gaya);
   const [classes, setClasses] = useState<PracticumClass[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [formState, setFormState] = useState<FormSheetState>({ mode: 'closed' });
   const [deleteTarget, setDeleteTarget] = useState<PracticumClass | null>(null);
+
+  useEffect(() => listenCourses(setCourses), []);
+
+  const courseById = useMemo(
+    () => new Map(courses.map(course => [course.id, course])),
+    [courses]
+  );
 
   const reloadClasses = useCallback(async () => {
     setLoading(true);
@@ -79,7 +88,7 @@ export default function ClassListScreen({
     };
   }, [assistantId]);
 
-  async function handleFormSubmit(values: { name: string; description: string }) {
+  async function handleFormSubmit(values: { name: string; description: string; courseId: string }) {
     if (formState.mode === 'edit') {
       await updateClass(formState.item.id, values, assistantId);
       setNotice({ type: 'success', text: `Kelas "${values.name}" berhasil diperbarui.` });
@@ -181,10 +190,17 @@ export default function ClassListScreen({
 
       {!loading && !loadError && classes.length > 0 && (
         <View style={styles.list}>
-          {classes.map(item => (
+          {classes.map(item => {
+            const linkedCourse = item.courseId ? courseById.get(item.courseId) : undefined;
+            return (
             <View key={item.id} style={styles.card}>
               <View style={styles.cardHeader}>
                 <View style={styles.cardHeading}>
+                  {linkedCourse ? (
+                    <AssistantText variant="caption" tone="accent" style={styles.courseTag}>
+                      {linkedCourse.code} · {linkedCourse.name}
+                    </AssistantText>
+                  ) : null}
                   <AssistantText style={styles.cardTitle}>{item.name}</AssistantText>
                   <AssistantText variant="caption" tone="secondary">
                     Dibuat {formatShortDate(item.createdAt)}
@@ -232,13 +248,15 @@ export default function ClassListScreen({
                 </View>
               </View>
             </View>
-          ))}
+            );
+          })}
         </View>
       )}
 
       {formState.mode !== 'closed' && (
         <ClassFormSheet
           initialClass={formState.mode === 'edit' ? formState.item : null}
+          courses={courses}
           onCancel={() => setFormState({ mode: 'closed' })}
           onSubmit={handleFormSubmit}
         />
@@ -327,6 +345,7 @@ const gaya = (theme: Theme) => StyleSheet.create({
   },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   cardHeading: { flex: 1, gap: 2 },
+  courseTag: { fontFamily: tokens.fonts.semibold },
   cardTitle: { fontSize: 17, lineHeight: 23, fontFamily: tokens.fonts.bold },
   cardDesc: { fontSize: 13, lineHeight: 20 },
   cardActions: {

@@ -66,7 +66,17 @@ export function SessionFormSheet({
 
   const heading = isEditing ? 'Edit Sesi Praktikum' : 'Tambah Sesi Baru';
   const originalLabId = initialSession?.laboratoryId ?? '';
-  const labChoices = laboratories.filter(item => item.isActive || item.id === originalLabId);
+  const selectedClassCourseId = classes.find(c => c.id === classId)?.courseId ?? '';
+  const rawLabChoices = laboratories.filter(item => item.isActive || item.id === originalLabId);
+  // Prioritaskan lab milik mata kuliah kelas terpilih, tetapi tetap izinkan semua lab aktif untuk pindah darurat.
+  const hasCourseMatchedLab =
+    selectedClassCourseId !== '' && rawLabChoices.some(item => item.courseId === selectedClassCourseId);
+  const labChoices = hasCourseMatchedLab
+    ? [
+        ...rawLabChoices.filter(item => item.courseId === selectedClassCourseId),
+        ...rawLabChoices.filter(item => item.courseId !== selectedClassCourseId),
+      ]
+    : rawLabChoices;
   const labMissing = isEditing && originalLabId === '' && laboratoryId === '';
   const originalLabUnknown =
     originalLabId !== '' && !laboratories.some(item => item.id === originalLabId);
@@ -235,6 +245,11 @@ export function SessionFormSheet({
 
             <View style={styles.field}>
               <AssistantText variant="label" style={styles.fieldLabel}>Laboratorium *</AssistantText>
+              {hasCourseMatchedLab && (
+                <AssistantText variant="caption" tone="secondary">
+                  Lab mata kuliah kelas ini tampil lebih dulu; lab lain tetap bisa dipilih jika perlu pindah darurat.
+                </AssistantText>
+              )}
               {labChoices.length === 0 ? (
                 <AssistantText variant="caption" tone="secondary">
                   Belum ada laboratorium aktif. Tambahkan lebih dulu lewat menu Lab.
