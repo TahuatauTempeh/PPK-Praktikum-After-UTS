@@ -2,17 +2,20 @@
  * Layanan koleksi permissionRequests (task 4.3, 4.4, 4.7).
  * Skema mengikuti `src/types/index.ts` dan README. Izin tidak dianalisis AI; dokumen lama yang
  * masih punya aiLabel/aiConfidence diabaikan.
+ *
+ * Sprint 4 (Dev 2): izin yang diterima mencatat presensi `excused` (tidak hadir dengan izin,
+ * bebas denda) dalam transaksi yang sama. Izin ditolak bila praktikan sudah presensi.
  */
 
 import {
   Timestamp,
   collection,
   doc,
-  getDoc,
   getDocs,
   limit,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   where,
   writeBatch,
@@ -20,7 +23,7 @@ import {
   type DocumentSnapshot,
 } from 'firebase/firestore';
 
-import { logActionInBatch } from '@/lib/firebase/audit';
+import { logActionInBatch, logActionInTransaction } from '@/lib/firebase/audit';
 import { mapFirebaseError } from '@/lib/firebase/errors';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
 
@@ -52,6 +55,7 @@ const BATAS_SERVER_MS = 5_000;
 
 const KODE = {
   duplikat: 'izin/duplikat',
+  sudahPresensi: 'izin/sudah-presensi',
   sudahDitinjau: 'izin/sudah-ditinjau',
   tidakAda: 'izin/tidak-ada',
   tidakValid: 'izin/tidak-valid',
@@ -59,6 +63,7 @@ const KODE = {
 
 const PESAN: Record<string, string> = {
   [KODE.duplikat]: 'Kamu sudah mengajukan izin untuk sesi ini.',
+  [KODE.sudahPresensi]: 'Praktikan sudah presensi di sesi ini, jadi izin tidak bisa diterima.',
   [KODE.sudahDitinjau]: 'Izin ini sudah ditinjau asisten lain.',
   [KODE.tidakAda]: 'Izin tidak ditemukan.',
   [KODE.tidakValid]: `Pilih sesi dan tulis alasan minimal ${ALASAN_MIN} karakter.`,
@@ -214,28 +219,62 @@ interface TinjauIzinInput {
 }
 
 export async function tinjauIzin({ id, keputusan, catatan, reviewerId }: TinjauIzinInput): Promise<void> {
-  const ref = doc(getDb(), COLLECTIONS.permissionRequests, id);
-  const terkini = await getDoc(ref);
-  if (!terkini.exists()) throw galat(KODE.tidakAda);
-  if (toPermissionRequest(terkini).status !== 'pending') throw galat(KODE.sudahDitinjau);
+  const db = getDb();
+  const ref = doc(db, COLLECTIONS.permissionRequests, id);
 
-  const perubahan = {
-    status: keputusan,
-    reviewedBy: reviewerId,
-    reviewNote: catatan.trim() || null,
-  };
+  // Transaksi, supaya dua asisten yang meninjau bersamaan tidak sama-sama lolos cek `pending`
+  // dan presensi `excused` tidak menimpa presensi yang baru masuk.
+  await runTransaction(db, async (tx) => {
+    const terkini = await tx.get(ref);
+    if (!terkini.exists()) throw galat(KODE.tidakAda);
+    const izin = toPermissionRequest(terkini);
+    if (izin.status !== 'pending') throw galat(KODE.sudahDitinjau);
 
-  const batch = writeBatch(getDb());
-  batch.update(ref, { ...perubahan, reviewedAt: serverTimestamp() });
-  logActionInBatch(
-    batch,
-    'UPDATE',
-    COLLECTIONS.permissionRequests,
-    id,
-    { status: 'pending', reviewedBy: null, reviewNote: null },
-    perubahan
-  );
-  await batch.commit();
+    const diterima = keputusan === 'approved';
+    const attendanceId = `${izin.sessionId}_${izin.userId}`;
+    const attendanceRef = doc(db, COLLECTIONS.attendance, attendanceId);
+    let userNim = '';
+    if (diterima) {
+      // Izin berarti tidak hadir: bila praktikan sudah presensi, keputusan ditolak (BR-11).
+      if ((await tx.get(attendanceRef)).exists()) throw galat(KODE.sudahPresensi);
+      const pengguna = await tx.get(doc(db, COLLECTIONS.users, izin.userId));
+      const nim = pengguna.exists() ? pengguna.data()?.nim : '';
+      userNim = typeof nim === 'string' ? nim : '';
+    }
+
+    const perubahan = {
+      status: keputusan,
+      reviewedBy: reviewerId,
+      reviewNote: catatan.trim() || null,
+    };
+    tx.update(ref, { ...perubahan, reviewedAt: serverTimestamp() });
+    logActionInTransaction(
+      tx,
+      'UPDATE',
+      COLLECTIONS.permissionRequests,
+      id,
+      { status: 'pending', reviewedBy: null, reviewNote: null },
+      perubahan
+    );
+
+    if (diterima) {
+      // Tidak hadir dengan izin: bukan hadir, tanpa lokasi, dan tidak pernah membuat tagihan.
+      const izinTercatat = {
+        sessionId: izin.sessionId,
+        userId: izin.userId,
+        userName: izin.userName,
+        userNim,
+        attendanceStatus: 'excused' as const,
+        lateMinutes: 0,
+        fineId: null,
+        source: 'permission',
+        permissionId: id,
+        recordedBy: reviewerId,
+      };
+      tx.set(attendanceRef, { ...izinTercatat, recordedAt: serverTimestamp() });
+      logActionInTransaction(tx, 'EXCUSE_ATTENDANCE', COLLECTIONS.attendance, attendanceId, null, izinTercatat);
+    }
+  });
 }
 
 type Berhenti = () => void;

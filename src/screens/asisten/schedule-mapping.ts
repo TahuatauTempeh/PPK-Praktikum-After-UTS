@@ -1,4 +1,5 @@
 import type { AttendanceDoc } from '@/lib/attendance-service';
+import { statusPresensi } from '@/lib/lateness';
 import { toIsoString } from '@/lib/praktikum-helpers';
 import type { FirestoreSession } from '@/lib/session-actions';
 import type { Enrollment } from '@/types';
@@ -66,5 +67,6 @@ export function buildAssistantAttendance(
     sessionId: item.sessionId,
     participantId: item.userId,
     recordedAt: toIsoString(item.recordedAt) ?? '',
+    status: statusPresensi(item),
   }));
 }

@@ -304,11 +304,34 @@ directly from screens.
 - Attendance is readable only by its owner or an assistant because it contains
   location coordinates.
 
+### Lateness and fines (Sprint 4)
+
+- Opening a session snapshots the lab policy onto the session: `gracePeriodMinutes`,
+  `lateFineAmount`, and `lateAfter` (session start in WIB plus the grace period). Rules
+  require `lateAfter` and a valid `lateFineAmount` on `scheduled → open`.
+- Attendance at or before `lateAfter` is `present_on_time`; after it, `present_late` with
+  `lateMinutes` rounded up. Rules judge this against `request.time`, not the device clock.
+  Sessions opened before Sprint 4 have no `lateAfter` and are always on time.
+- A late attendance creates exactly one `fines/{sessionId}_{uid}` (`unpaid`, fixed amount from
+  the session snapshot) in the same transaction. Use `fine-service.ts`; never change a fine's
+  payment status from the client. `pending`/`success`/`failed` belong to the payment backend.
+- Paying a fine never changes `attendance.attendanceStatus`. Rules reject updates to
+  `attendanceStatus` and `fineId`.
+- `src/lib/lateness.ts` is pure and copied verbatim to `functions/src/lateness.ts`;
+  `salinan-server.test.ts` fails if the copies differ.
+- Asprak sees and runs only sessions whose `asprakIds` contains their UID (or legacy sessions
+  they created via `assistantId`). Aslab and Admin may manage all sessions.
+
 ### Permissions and AI
 
 - Permission status values are `pending`, `approved`, and `rejected`.
 - A praktikan creates a `pending` request for their own `userId`; only an
   assistant may review it. Reviewed requests cannot be changed by the praktikan.
+- Approving a request writes `attendance/{sessionId}_{uid}` with
+  `attendanceStatus: 'excused'`, `fineId: null`, and `source: 'permission'` in the same
+  transaction (`tinjauIzin`). Excused is not present and never creates a fine. Approval is
+  refused when the praktikan already has attendance for that session. Excused praktikan
+  cannot write kesan pesan.
 - Permission requests are not analyzed by AI. Do not add an AI label to the
   permission form, history, or review screens. Older documents may still carry
   `aiLabel`/`aiConfidence`; the app ignores them.

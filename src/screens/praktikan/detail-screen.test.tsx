@@ -100,6 +100,25 @@ describe('<DetailSesiScreen /> Sprint 3', () => {
     expect(queryByText('Buka halaman presensi')).toBeNull();
   });
 
+  it('izin yang disetujui tampil sebagai Izin tanpa jam hadir dan tanpa kartu kesan pesan', async () => {
+    siapkan({ ...SESI, status: 'closed' }, {
+      id: 's1_u1',
+      sessionId: 's1',
+      userId: 'u1',
+      userName: 'Bunga',
+      userNim: '24060123',
+      recordedAt: '2026-11-23T01:07:00.000Z',
+      attendanceStatus: 'excused',
+      fineId: null,
+    });
+    const { getByText, queryByText } = await render(<DetailSesiScreen />);
+
+    expect(getByText('Izin')).toBeTruthy();
+    expect(getByText('Izin disetujui. Kamu tercatat tidak hadir dan bebas denda.')).toBeTruthy();
+    expect(queryByText('08.07 WIB')).toBeNull();
+    expect(queryByText('Kartu kesan pesan')).toBeNull();
+  });
+
   it('menampilkan nama asisten dari sesi, bukan dari data dummy', async () => {
     siapkan({ ...SESI, assistantName: 'Raka Pratama' });
     const { getByText } = await render(<DetailSesiScreen />);

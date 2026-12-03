@@ -24,7 +24,7 @@ type Props = {
 export function RecapCard({ row, attendance, participants, expanded, onExpand, onDetail }: Props) {
   const theme = useTheme();
   const styles = useThemedStyles(gaya);
-  const { session, present, total, absent, percent } = row;
+  const { session, present, total, absent, percent, late, excused } = row;
   if (!expanded) return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Ringkasan ${formatPraktikumName(session)}, ${session.topic}, ${formatSessionDate(session.date)}`}
       accessibilityState={{ expanded: false }} onPress={onExpand}
@@ -42,9 +42,13 @@ export function RecapCard({ row, attendance, participants, expanded, onExpand, o
     </Pressable>
   );
 
-  const presentIds = new Set(attendance.filter(item => item.sessionId === session.id).map(item => item.participantId));
-  const absentNames = [...new Set(session.participantIds)].filter(id => !presentIds.has(id))
-    .map(id => participants.find(person => person.id === id)?.name ?? id);
+  const tercatat = attendance.filter(item => item.sessionId === session.id);
+  const presentIds = new Set(tercatat.map(item => item.participantId));
+  const nama = (id: string) => participants.find(person => person.id === id)?.name ?? id;
+  const absentNames = [...new Set(session.participantIds)].filter(id => !presentIds.has(id)).map(nama);
+  // Sprint 4: izin disetujui tercatat, tetapi bukan hadir.
+  const excusedNames = [...new Set(tercatat.filter(item => item.status === 'excused').map(item => item.participantId))]
+    .filter(id => session.participantIds.includes(id)).map(nama);
   const absentPercent = total ? Math.round(absent / total * 100) : null;
   return (
     <View style={styles.card}>
@@ -76,6 +80,9 @@ export function RecapCard({ row, attendance, participants, expanded, onExpand, o
             <AssistantText variant="caption" tone="secondary" style={styles.small}>{absentPercent === null ? '—' : `${absentPercent}%`} dari {total} praktikan</AssistantText>
           </View>
         </View>
+        <AssistantText variant="caption" tone="secondary" testID="rekap-terlambat-izin">
+          Terlambat {late} · Izin (bebas denda) {excused}
+        </AssistantText>
         <View accessibilityRole="progressbar" accessibilityLabel="Proporsi hadir"
           accessibilityValue={percent === null ? { text: 'Belum ada praktikan terdaftar' } : { min: 0, max: 100, now: percent }} style={styles.progress}>
           <View style={[styles.progressFill, { width: `${total ? present / total * 100 : 0}%` }]} />
@@ -84,6 +91,12 @@ export function RecapCard({ row, attendance, participants, expanded, onExpand, o
           <AssistantText variant="caption" tone="secondary" style={[styles.small, styles.bold]}>Tidak hadir</AssistantText>
           <AssistantText variant="caption">{absentNames.join(', ') || 'Tidak ada'}</AssistantText>
         </View>
+        {excusedNames.length > 0 ? (
+          <View style={styles.material}>
+            <AssistantText variant="caption" tone="secondary" style={[styles.small, styles.bold]}>Izin</AssistantText>
+            <AssistantText variant="caption">{excusedNames.join(', ')}</AssistantText>
+          </View>
+        ) : null}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={`Lihat detail presensi ${formatPraktikumName(session)}, ${session.topic}`}
         onPress={onDetail} style={({ pressed }) => [styles.detail, pressed && styles.pressed]}>

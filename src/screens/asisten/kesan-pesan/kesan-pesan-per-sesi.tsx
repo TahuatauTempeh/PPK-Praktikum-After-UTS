@@ -3,7 +3,7 @@
  * Header mengikuti halaman Tinjau izin dan Kelola sesi.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { pantauKesanPesanSesi, type KesanPesan } from '@/lib/kesan-pesan-service';
@@ -23,10 +23,15 @@ type Props = { sessionId: string; onBack: () => void };
 export default function KesanPesanPerSesi({ sessionId, onBack }: Props) {
   const theme = useTheme();
   const styles = useThemedStyles(gaya);
-  const { sessions, keadaan: keadaanSesi } = useSesiIzin();
-  const [daftar, setDaftar] = useState<KesanPesan[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { sessions, keadaan: keadaanSesi, terbatas, saringMilikSaya, ulangi } = useSesiIzin();
+  const [semuaIsian, setDaftar] = useState<KesanPesan[]>([]);
+  const [memuatIsian, setLoading] = useState(true);
+  const [galatIsian, setError] = useState<string | null>(null);
+  // Asprak hanya membaca kesan pesan dari sesinya (FR-ASPRAK-01); sesi lain tampil kosong.
+  const daftar = useMemo(() => saringMilikSaya(semuaIsian), [saringMilikSaya, semuaIsian]);
+  const loading = memuatIsian || (terbatas && keadaanSesi === 'memuat');
+  const error =
+    galatIsian ?? (terbatas && keadaanSesi === 'galat' ? 'Daftar sesi kamu gagal dimuat.' : null);
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(
@@ -101,6 +106,7 @@ export default function KesanPesanPerSesi({ sessionId, onBack }: Props) {
               setLoading(true);
               setError(null);
               setRetryKey((value) => value + 1);
+              if (keadaanSesi === 'galat') ulangi();
             }}
             style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
           >

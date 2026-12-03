@@ -21,6 +21,7 @@ import {
 import { getEnrollmentsByUser } from '@/lib/enrollment-service';
 import { haversineMeters } from '@/lib/geo';
 import { listenLaboratories } from '@/lib/laboratory-service';
+import { statusPresensi } from '@/lib/lateness';
 import { listenSession, type FirestoreSession } from '@/lib/session-actions';
 import { formatJamWIB } from '@/screens/praktikan/format';
 import type { CatatanPresensi, PresensiViewModel, StatusKirim } from '@/screens/praktikan/presensi-model';
@@ -63,6 +64,8 @@ function keCatatan(doc: AttendanceDoc | null): CatatanPresensi | null {
     jam: iso ? formatJamWIB(iso) : '--.--',
     adaBuktiLokasi: adaBukti,
     distanceMeters: adaBukti ? (doc.distanceMeters as number) : null,
+    status: statusPresensi(doc),
+    lateMinutes: typeof doc.lateMinutes === 'number' ? doc.lateMinutes : 0,
   };
 }
 
@@ -306,6 +309,9 @@ export function usePresensi(sessionId: string, profile: UserProfile | null): Pre
             jam: formatJamWIB(hasil.recordedAt),
             distanceMeters: hasil.distanceMeters,
             radiusMeters: hasil.radiusMeters,
+            status: hasil.attendanceStatus ?? 'present_on_time',
+            lateMinutes: hasil.lateMinutes ?? 0,
+            denda: hasil.fine?.amount ?? null,
           });
           return;
         }
@@ -345,6 +351,8 @@ export function usePresensi(sessionId: string, profile: UserProfile | null): Pre
           laboratorium: namaLab,
           asisten: sesi.assistantName?.trim() || null,
           status: sesi.status,
+          batasTepatWaktu: keIso(sesi.lateAfter) ? formatJamWIB(keIso(sesi.lateAfter) as string) : null,
+          dendaTerlambat: typeof sesi.lateFineAmount === 'number' ? sesi.lateFineAmount : null,
         }
       : sesi,
     galatMuat: galat,

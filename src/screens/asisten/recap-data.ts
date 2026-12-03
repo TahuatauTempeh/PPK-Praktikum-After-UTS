@@ -1,4 +1,4 @@
-import { type AssistantAttendance, type AssistantSession, countAttendance } from './schedule-data';
+import { type AssistantAttendance, type AssistantSession, countAttendance, countStatus } from './schedule-data';
 
 export type DateRange = { start: string; end: string };
 
@@ -23,7 +23,14 @@ export function buildRecap(sessions: readonly AssistantSession[], attendance: re
     .map(session => {
       const total = new Set(session.participantIds).size;
       const present = countAttendance(session, attendance);
-      return { session, total, present, absent: total - present, percent: total ? Math.round(present / total * 100) : null };
+      // Sprint 4: terlambat tetap hadir; izin bukan hadir dan bukan alpa (BR-11).
+      const late = countStatus(session, attendance, 'present_late');
+      const excused = countStatus(session, attendance, 'excused');
+      return {
+        session, total, present, late, excused,
+        absent: total - present - excused,
+        percent: total ? Math.round(present / total * 100) : null,
+      };
     });
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const present = rows.reduce((sum, row) => sum + row.present, 0);

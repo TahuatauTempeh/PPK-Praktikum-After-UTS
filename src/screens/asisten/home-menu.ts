@@ -10,6 +10,8 @@ export type HomeMenuItem = {
 };
 
 export const homeMenu: HomeMenuItem[] = [
+  // Sprint 4 (Dev 2): sesi tanggung jawab Asprak. Hanya tampil untuk peran asprak.
+  { id: 'sesi-saya', title: 'Sesi Saya', icon: 'doorOpen', href: '/(asprak)/sesi' as Href },
   { id: 'jadwal', title: 'Jadwal', icon: 'calendar', href: '/asisten/jadwal' },
   { id: 'rekap', title: 'Rekap', icon: 'chartPrimary', href: '/asisten/rekap' },
   { id: 'kelas', title: 'Kelas', icon: 'calendarPlus', href: '/asisten/kelas' as Href },

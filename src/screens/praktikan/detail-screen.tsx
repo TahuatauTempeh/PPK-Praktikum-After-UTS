@@ -76,6 +76,7 @@ export default function DetailSesiScreen() {
               : (fsRecord.recordedAt && typeof (fsRecord.recordedAt as { toDate?: () => Date }).toDate === 'function')
                 ? (fsRecord.recordedAt as { toDate: () => Date }).toDate().toISOString()
                 : new Date().toISOString(),
+            ...(fsRecord.attendanceStatus ? { attendanceStatus: fsRecord.attendanceStatus } : {}),
           }
         : undefined)
     : (session ? findOwnAttendance(state.attendance, session.id, currentUser.id) : undefined);
@@ -124,7 +125,9 @@ export default function DetailSesiScreen() {
     (useFirestore ? fsSession?.assistantName?.trim() : undefined) ||
     allUsers.find((u) => u.id === session.assistantId)?.name ||
     'Belum ditentukan';
-  const bentuk = record ? 'sukses' : status === 'ditutup-tanpa-catatan' ? 'galat' : 'aksen';
+  // Izin disetujui punya dokumen presensi, tetapi bukan hadir: tampil tanpa jam presensi.
+  const hadir = record !== undefined && status !== 'izin';
+  const bentuk = hadir ? 'sukses' : status === 'ditutup-tanpa-catatan' ? 'galat' : 'aksen';
 
   const rincian: { ikon: IkonNama; label: string; nilai: string }[] = [
     { ikon: 'jadwal', label: 'Tanggal', nilai: formatTanggal(session.date) },
@@ -205,13 +208,13 @@ export default function DetailSesiScreen() {
         <Text
           accessibilityRole="header"
           style={[
-            record ? typography.sectionTitle : typography.numeric,
+            hadir ? typography.sectionTitle : typography.numeric,
             { color: bentuk === 'aksen' ? theme.colors.onPrimary : bentuk === 'sukses' ? theme.colors.success : theme.colors.error },
           ]}
         >
           {info.ringkas}
         </Text>
-        {record ? (
+        {hadir && record ? (
           <>
             <Text style={[typography.timeDisplay, { color: theme.colors.success }]}>{formatJamWIB(record.timestamp)} WIB</Text>
             <Text style={[typography.body, { color: theme.colors.textSecondary }]}>

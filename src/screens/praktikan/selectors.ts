@@ -81,9 +81,12 @@ export type PresensiStatus =
   | 'bisa-presensi'
   | 'sudah-hadir'
   | 'ditutup-hadir'
-  | 'ditutup-tanpa-catatan';
+  | 'ditutup-tanpa-catatan'
+  /** Sprint 4: izin disetujui; tidak hadir dan bebas denda (BR-11) */
+  | 'izin';
 
 export function presensiStatus(session: Session, record?: AttendanceRecord): PresensiStatus {
+  if (record?.attendanceStatus === 'excused') return 'izin';
   if (record) return session.status === 'closed' ? 'ditutup-hadir' : 'sudah-hadir';
   if (session.status === 'scheduled') return 'belum-dibuka';
   if (session.status === 'open') return 'bisa-presensi';
@@ -109,7 +112,8 @@ export function ringkasRiwayat(sessions: Session[], attendance: AttendanceRecord
       const record = findOwnAttendance(attendance, session.id, userId);
       return { session, record, status: presensiStatus(session, record) };
     });
-  const hadir = baris.filter((b) => b.record).length;
+  // Izin disetujui tidak dihitung hadir maupun alpa (BR-11).
+  const hadir = baris.filter((b) => b.record && b.status !== 'izin').length;
   const tidakHadir = baris.filter((b) => !b.record && b.session.status === 'closed').length;
   const pembagi = hadir + tidakHadir;
   const kehadiran = pembagi > 0 ? Math.round((hadir / pembagi) * 100) : null;
@@ -136,6 +140,12 @@ export function describePresensi(status: PresensiStatus) {
       return { aksi: 'riwayat', ringkas: 'Kamu sudah hadir', note: '' } as const;
     case 'ditutup-hadir':
       return { aksi: 'tidak-ada', ringkas: 'Hadir', note: 'Sesi ditutup · hasil akhir' } as const;
+    case 'izin':
+      return {
+        aksi: 'tidak-ada',
+        ringkas: 'Izin',
+        note: 'Izin disetujui. Kamu tercatat tidak hadir dan bebas denda.',
+      } as const;
     case 'ditutup-tanpa-catatan':
       return {
         aksi: 'nonaktif',

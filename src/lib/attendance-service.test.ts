@@ -57,6 +57,30 @@ describe('submitAttendanceViaCallable', () => {
     return fn;
   }
 
+  it('meneruskan status terlambat dan tagihan dari callable', async () => {
+    callable(async () => ({
+      data: {
+        attendanceId: 's1_u1',
+        recordedAt: '2026-11-23T01:20:00.000Z',
+        distanceMeters: 23,
+        radiusMeters: 100,
+        laboratoryId: 'lab-a',
+        laboratoryName: 'Lab A201',
+        attendanceStatus: 'present_late',
+        lateMinutes: 5,
+        fineId: 's1_u1',
+        fineAmount: 10_000,
+      },
+    }));
+
+    await expect(submitAttendanceViaCallable('s1', posisi)).resolves.toMatchObject({
+      ok: true,
+      attendanceStatus: 'present_late',
+      lateMinutes: 5,
+      fine: { id: 's1_u1', amount: 10_000 },
+    });
+  });
+
   it('memanggil callable di region asia-southeast2 dengan koordinat perangkat', async () => {
     const fn = callable(async () => ({
       data: {
@@ -74,6 +98,9 @@ describe('submitAttendanceViaCallable', () => {
       recordedAt: '2026-11-23T01:07:00.000Z',
       distanceMeters: 23,
       radiusMeters: 100,
+      attendanceStatus: 'present_on_time',
+      lateMinutes: 0,
+      fine: null,
     });
     expect(jest.mocked(getFunctions)).toHaveBeenCalledWith('APP', 'asia-southeast2');
     expect(httpsCallableMock).toHaveBeenCalledWith('FUNCTIONS', 'submitAttendance');

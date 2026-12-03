@@ -109,9 +109,18 @@ describe('buildAssistantAttendance', () => {
         sessionId: 's1',
         participantId: 'u1',
         recordedAt: '2026-11-20T01:05:00.000Z',
+        status: 'present_on_time',
       },
-      { sessionId: 's1', participantId: 'u2', recordedAt: '' },
+      { sessionId: 's1', participantId: 'u2', recordedAt: '', status: 'present_on_time' },
     ]);
+  });
+
+  it('memetakan status keterlambatan dan izin', () => {
+    const docs = [
+      { ...attendanceDoc('u1'), attendanceStatus: 'present_late' as const },
+      { ...attendanceDoc('u2'), attendanceStatus: 'excused' as const },
+    ];
+    expect(buildAssistantAttendance(docs).map((item) => item.status)).toEqual(['present_late', 'excused']);
   });
 
   it('menghitung hanya kehadiran peserta yang terdaftar', () => {

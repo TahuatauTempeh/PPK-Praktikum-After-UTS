@@ -8,10 +8,12 @@
  */
 
 import { collection, onSnapshot } from 'firebase/firestore';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useAuth } from '@/context/auth-context';
 import { getAllClasses } from '@/lib/class-service';
 import { COLLECTIONS, getDb } from '@/lib/firebase/firestore';
+import { bolehKelolaSesi, hanyaSesiSendiri, pemanggilDari } from '@/lib/session-actions';
 import { toPraktikanSession } from '@/screens/praktikan/selectors';
 import type { KeadaanSesi } from '@/screens/shared/izin';
 import type { PracticumClass, PraktikumSession, Session, SessionStatus } from '@/types';
@@ -24,10 +26,26 @@ function status(nilai: unknown): SessionStatus {
   return nilai === 'open' || nilai === 'closed' ? nilai : 'scheduled';
 }
 
-export function useSesiIzin(): { sessions: Session[]; keadaan: KeadaanSesi } {
+export interface SesiIzin {
+  sessions: Session[];
+  keadaan: KeadaanSesi;
+  /** True untuk Asprak: hanya sesi tanggung jawabnya yang terlihat (FR-ASPRAK-01, 04). */
+  terbatas: boolean;
+  /**
+   * Menyaring izin atau kesan pesan ke sesi yang terlihat. Untuk Asprak, hasilnya kosong
+   * selama daftar sesi belum siap supaya data sesi lain tidak sempat tampil.
+   */
+  saringMilikSaya: <T extends { sessionId: string }>(items: T[]) => T[];
+  /** Memuat ulang daftar sesi setelah galat. */
+  ulangi: () => void;
+}
+
+export function useSesiIzin(): SesiIzin {
+  const { profile } = useAuth();
   const [mentah, setMentah] = useState<PraktikumSession[]>([]);
   const [keadaan, setKeadaan] = useState<KeadaanSesi>('memuat');
   const [kelas, setKelas] = useState<PracticumClass[]>([]);
+  const [ulangKe, setUlangKe] = useState(0);
 
   useEffect(
     () =>
@@ -46,6 +64,9 @@ export function useSesiIzin(): { sessions: Session[]; keadaan: KeadaanSesi } {
                 endTime: teks(data.endTime, '00:00'),
                 room: teks(data.room),
                 assistantId: teks(data.assistantId),
+                ...(Array.isArray(data.asprakIds)
+                  ? { asprakIds: data.asprakIds.filter((id: unknown): id is string => typeof id === 'string') }
+                  : {}),
                 laboratoryId: teks(data.laboratoryId),
                 status: status(data.status),
                 createdAt: '',
@@ -59,7 +80,7 @@ export function useSesiIzin(): { sessions: Session[]; keadaan: KeadaanSesi } {
           setKeadaan('galat');
         }
       ),
-    []
+    [ulangKe]
   );
 
   useEffect(() => {
@@ -73,10 +94,30 @@ export function useSesiIzin(): { sessions: Session[]; keadaan: KeadaanSesi } {
     };
   }, []);
 
+  const pemanggil = useMemo(() => pemanggilDari(profile), [profile]);
+  const terbatas = hanyaSesiSendiri(pemanggil);
+
   const sessions = useMemo(() => {
     const peta = new Map(kelas.map((item) => [item.id, item]));
-    return mentah.map((s) => toPraktikanSession(s, peta));
-  }, [mentah, kelas]);
+    return mentah
+      .filter((s) => !terbatas || bolehKelolaSesi(s, pemanggil))
+      .map((s) => toPraktikanSession(s, peta));
+  }, [mentah, kelas, terbatas, pemanggil]);
 
-  return { sessions, keadaan };
+  const saringMilikSaya = useCallback(
+    <T extends { sessionId: string }>(items: T[]): T[] => {
+      if (!terbatas) return items;
+      if (keadaan !== 'siap') return [];
+      const idSesi = new Set(sessions.map((s) => s.id));
+      return items.filter((item) => idSesi.has(item.sessionId));
+    },
+    [terbatas, keadaan, sessions]
+  );
+
+  const ulangi = useCallback(() => {
+    setKeadaan('memuat');
+    setUlangKe((nilai) => nilai + 1);
+  }, []);
+
+  return { sessions, keadaan, terbatas, saringMilikSaya, ulangi };
 }

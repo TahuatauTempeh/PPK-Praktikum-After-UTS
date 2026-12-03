@@ -17,10 +17,18 @@ import { AssistantText } from './components/assistant-text';
 import { ScheduleIcon } from './components/schedule-icon';
 import { SessionCardSurface, summaryDock } from './components/session-card-surface';
 import { SessionConfirmation } from './components/session-confirmation';
+import { statusPresensi, type StatusKehadiran } from '@/lib/lateness';
 import { formatAttendanceTime, formatSessionDate } from './session-format';
 import { summarizeAttendance } from './session-summary';
 
 type Props = { firestoreId: string; onBack: () => void; onRecap?: (id: string) => void };
+
+/** Label per baris presensi. Sprint 4: terlambat tetap hadir; izin bukan hadir (BR-11). */
+const LABEL_PRESENSI: Record<StatusKehadiran, string> = {
+  present_on_time: 'Hadir',
+  present_late: 'Hadir terlambat',
+  excused: 'Izin',
+};
 
 export default function SessionScreen({ firestoreId, onBack, onRecap }: Props) {
   const theme = useTheme();
@@ -169,7 +177,7 @@ export default function SessionScreen({ firestoreId, onBack, onRecap }: Props) {
               <AssistantText variant="sectionTitle" accessibilityRole="header">{closed ? 'Hasil presensi' : 'Presensi praktikan'}</AssistantText>
               <AssistantText variant="caption" tone="secondary">{present} hadir</AssistantText>
             </View>
-            {present === 0 ? (
+            {attendanceRecords.length === 0 ? (
               <View style={styles.empty}>
                 <View style={styles.emptyIcon}><ScheduleIcon name={scheduled ? 'doorClosed' : 'users'} size={34} tintColor={theme.colors.primary} /></View>
                 <AssistantText style={styles.emptyTitle} accessibilityRole="header">{scheduled ? 'Sesi belum dibuka' : 'Menunggu praktikan'}</AssistantText>
@@ -195,7 +203,12 @@ export default function SessionScreen({ firestoreId, onBack, onRecap }: Props) {
                         <AssistantText style={styles.recordTime} tone="primary">
                           {formatAttendanceTime(typeof rec.recordedAt === 'string' ? rec.recordedAt : new Date().toISOString())}
                         </AssistantText>
-                        <AssistantText style={[styles.recordStatus, styles.presentText]} tone="secondary">Hadir</AssistantText>
+                        <AssistantText
+                          style={[styles.recordStatus, statusPresensi(rec) !== 'excused' && styles.presentText]}
+                          tone="secondary"
+                        >
+                          {LABEL_PRESENSI[statusPresensi(rec)]}
+                        </AssistantText>
                       </View>
                     </View>
                   );

@@ -108,9 +108,10 @@ Ringkasan aturan:
 | `users` | pemilik atau asisten | pemilik membuat profil `praktikan`; admin mengubah peran |
 | `classes` | semua yang login | asisten |
 | `enrollments` | pemilik atau asisten | asisten |
-| `sessions` | semua yang login | asisten; status `open` wajib memakai laboratorium aktif |
+| `sessions` | semua yang login | Asprak penanggung jawab (`asprakIds` atau `assistantId`), Aslab, atau Admin; status `open` wajib memakai laboratorium aktif serta membawa `lateAfter` dan `lateFineAmount` |
 | `laboratories` | semua yang login | asisten (soft delete, tanpa hapus permanen) |
-| `attendance` | pemilik atau asisten | praktikan membuat sendiri lewat fallback (ID `{sessionId}_{uid}`, satu kali); update/hapus oleh asisten |
+| `attendance` | pemilik atau asisten | praktikan membuat sendiri lewat fallback (ID `{sessionId}_{uid}`, satu kali) dengan `attendanceStatus` yang dinilai terhadap jam server; asisten membuat `excused` hanya bersama persetujuan izin; update/hapus oleh asisten tanpa mengubah `attendanceStatus` dan `fineId` |
+| `fines` | pemilik atau asisten | praktikan membuat tagihan `unpaid` hanya bersama presensi terlambatnya; update/hapus hanya Admin SDK (backend pembayaran) |
 | `permissionRequests` | pemilik atau asisten | praktikan membuat (`pending`); asisten meninjau |
 | `auditLogs` | asisten | semua yang login boleh membuat catatan atas namanya; tidak bisa diubah/dihapus |
 | `notificationLogs` | asisten | hanya Admin SDK (Cloud Functions atau worker Heroku) |
@@ -263,6 +264,8 @@ Aturan umum:
 | `/asisten/sesi/[id]` | Kelola sesi: buka/tutup dan daftar hadir |
 | `/asisten/izin` dan `/asisten/izin/[id]` | Daftar dan tinjau izin |
 | `/asisten/kesan-pesan` dan `/asisten/kesan-pesan/[sessionId]` | Kesan pesan praktikan per sesi beserta label sentimen AI |
+| `/(asprak)/sesi` | Sesi Saya (khusus Asprak, dari menu Beranda): sesi tanggung jawab, dikelompokkan Sedang Berlangsung, Akan Datang, Selesai |
+| `/asprak/sesi/[id]` | Detail sesi Asprak: buka/tutup, batas tepat waktu, presensi Tepat Waktu, Terlambat, Izin (Bebas Denda), Belum Hadir |
 | `/(praktikan)` | Jadwal Praktikan |
 | `/(praktikan)/riwayat`, `/(praktikan)/izin`, `/(praktikan)/peta`, `/(praktikan)/profil` | Riwayat, izin, peta, profil |
 | `/praktikan/sesi/[id]` | Detail sesi dan tautan ke halaman presensi |
@@ -278,8 +281,9 @@ Penjagaan rute ada di `src/app/_layout.tsx` (`Stack.Protected`): pengguna tanpa 
 | `classes/{id}` | `name`, `description` (opsional), `assistantId`, `createdAt` |
 | `enrollments/{classId}_{uid}` | `classId`, `userId`, `userName`, `enrolledAt` |
 | `laboratories/{id}` | `name`, `code`, `building`, `floor`, `room`, `latitude`, `longitude`, `radiusMeters` (10–500), `description`, `isActive`, `createdAt`, `updatedAt`, `updatedBy` |
-| `sessions/{id}` | `classId`, `title`, `date` (`YYYY-MM-DD`), `startTime`, `endTime` (`HH:MM`), `room`, `assistantId`, `assistantName` (nama asisten saat sesi dibuat, kosong pada sesi lama), `laboratoryId`, `status` (`scheduled` / `open` / `closed`), `createdAt`, `openedAt`, `closedAt` |
-| `attendance/{sessionId}_{uid}` | `sessionId`, `userId`, `userName`, `userNim`, `recordedAt`, bukti lokasi (`latitude`, `longitude`, `accuracyMeters`, `distanceMeters`, `radiusMeters`, `laboratoryId`, `locationVerifiedAt`, `mocked`, `source`) |
+| `sessions/{id}` | `classId`, `title`, `date` (`YYYY-MM-DD`), `startTime`, `endTime` (`HH:MM`), `room`, `assistantId`, `assistantName` (nama asisten saat sesi dibuat, kosong pada sesi lama), `laboratoryId`, `status` (`scheduled` / `open` / `closed`), `createdAt`, `openedAt`, `closedAt`. Sprint 4: `asprakIds` (UID Asprak penanggung jawab), snapshot kebijakan lab `gracePeriodMinutes` dan `lateFineAmount`, serta `lateAfter` (jam mulai WIB + grace period, diisi saat sesi dibuka) |
+| `attendance/{sessionId}_{uid}` | `sessionId`, `userId`, `userName`, `userNim`, `recordedAt`, bukti lokasi (`latitude`, `longitude`, `accuracyMeters`, `distanceMeters`, `radiusMeters`, `laboratoryId`, `locationVerifiedAt`, `mocked`, `source`). Sprint 4: `attendanceStatus` (`present_on_time` / `present_late` / `excused`; tidak ada berarti tepat waktu), `lateMinutes`, `gracePeriodMinutes`, `fineId`. Izin yang diterima menulis `excused` dengan `source: 'permission'`, `permissionId`, `recordedBy`, tanpa lokasi |
+| `fines/{sessionId}_{uid}` | Tagihan denda keterlambatan: `userId`, `userName`, `userNim`, `sessionId`, `sessionTitle`, `sessionDate`, `classId`, `laboratoryId`, `attendanceId`, `lateMinutes`, `amount` (nominal tetap), `status` (`unpaid` / `pending` / `success` / `failed`), `latestOrderId`, `paidAt`, `createdAt`, `updatedAt`. Dibuat bersama presensi terlambat; status bayar hanya diubah backend |
 | `permissionRequests/{id}` | `userId`, `userName`, `sessionId`, `reason`, `status` (`pending` / `approved` / `rejected`), peninjauan (`reviewedBy`, `reviewedAt`, `reviewNote`), `createdAt` |
 | `kesanPesan/{sessionId}_{uid}` | `sessionId`, `classId`, `userId`, `userName`, `text` (10 sampai 500 karakter), hasil AI (`aiLabel`, `aiConfidence`; `null` berarti tidak terbaca), `createdAt`. Diisi praktikan yang hadir setelah sesi ditutup, satu kali per sesi; label AI hanya ditampilkan ke asisten |
 | `auditLogs/{id}` | `action`, `collection`, `docId`, `actorUid`, `actorRole`, `before`, `after`, `timestamp` |
@@ -334,7 +338,7 @@ Berdasarkan isi kode saat ini.
 | **Dev 2: Data praktikum** | Ada: CRUD kelas (`class-service`, layar Kelas), CRUD peserta (`enrollment-service`, layar Peserta, cegah daftar ganda), CRUD jadwal dan sesi (`session-service`, layar Atur Sesi, validasi tanggal dan jam), filter jadwal dan riwayat praktikan lewat enrollment (`usePraktikanSchedule`), dan audit log pada setiap tambah/ubah/hapus. Sebagian: penggantian seluruh data dummy ke Firestore belum tuntas (lihat keterbatasan). |
 | **Dev 3: Sesi, presensi & peta** | Ada: buka/tutup sesi dengan audit log, presensi hanya saat sesi `open`, pencegahan presensi ganda, rekap realtime, peta laboratorium OpenStreetMap/Leaflet, aktivitas Sekarang/Berikutnya, dan mode daftar. |
 | **Dev 4: Izin & AI** | Ada: form izin (tanpa analisis AI sejak Sprint 3), modul AI dengan timeout dan fallback (kini hanya untuk kesan pesan), penyimpanan `permissionRequests`, riwayat izin praktikan, daftar dan peninjauan izin oleh asisten. |
-| **E2E** | Ada: harness rules Firestore (18 skenario), 5 flow critical web Playwright (presensi, luar radius, kehadiran asisten, lab/siklus sesi, izin), dan 3 flow critical Android Maestro (presensi, luar radius, kehadiran asisten). |
+| **E2E** | Ada: harness rules Firestore (40 skenario), 5 flow critical web Playwright (presensi, luar radius, kehadiran asisten, lab/siklus sesi, izin), dan 3 flow critical Android Maestro (presensi, luar radius, kehadiran asisten). |
 
 E2E Android dijalankan dengan Maestro pada emulator API 35. Build APK E2E
 (`npm run android:e2e:build`), boot emulator, lalu `npm run test:android`.
@@ -363,6 +367,8 @@ Keterbatasan yang perlu diketahui:
 - **Pindah ke callable** setelah project Blaze: deploy `submitAttendance`, ganti `JALUR_PRESENSI` di `src/lib/attendance-service.ts` menjadi `'callable'`, lalu ubah rules create `attendance` menjadi `false`. Urutan ini penting supaya presensi tidak mati di tengah jalan.
 - **Notifikasi push punya jalur worker Heroku tanpa Blaze.** `functions/src/worker.ts` memakai Firestore `onSnapshot` dan baseline `notificationState/*`; wrapper Cloud Functions tetap tersedia di `functions/src/notifications.ts`. Deploy dan batasannya ada di `functions/README.md`. Worker ini tidak memindahkan `submitAttendance`.
 - Rules `attendance` (fallback), `notificationLogs`, dan `notificationState` baru berlaku setelah rules dideploy ulang.
+- **Sprint 4 (Dev 2): rules keterlambatan wajib dideploy bersamaan dengan rilis aplikasi.** Rules baru mewajibkan `attendanceStatus` pada presensi dan `lateAfter` saat sesi dibuka. Build aplikasi lama ditolak rules baru, dan sebaliknya aplikasi baru ditolak rules lama, jadi deploy rules dan pembaruan aplikasi harus berbarengan. Sesi yang dibuka sebelum Sprint 4 (tanpa `lateAfter`) selalu dicatat tepat waktu tanpa denda.
+- **Keterlambatan dinilai dengan jam server.** Aplikasi memperkirakan status dari jam perangkat, lalu rules memeriksanya terhadap `request.time`. Bila jam HP meleset tepat di garis batas, transaksi diulang sekali dengan status sebaliknya.
 - **Beranda, jadwal, rekap, dan detail sesi Asisten sudah Firestore-first**; `AssistantPreviewProvider` sudah dihapus. Sebagian layar Praktikan masih memakai `SessionContext` yang diisi `src/data/dummy.ts`, dan data itu hilang saat aplikasi dimuat ulang.
 - Layar jadwal Asisten menampilkan satu tanggal: hari ini bila ada sesi, jika tidak tanggal terdekat berikutnya, lalu tanggal terakhir. Untuk melihat semua sesi dan mengelolanya, pakai layar **Atur Sesi**.
 - Layar **Atur Sesi** tanpa filter kelas hanya menampilkan sesi milik asisten yang sedang login (`assistantId`).

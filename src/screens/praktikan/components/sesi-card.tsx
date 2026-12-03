@@ -78,9 +78,14 @@ export function SesiCard({ session, record, onPress, onPresensi }: SesiCardProps
         <View style={[styles.kehadiran, { borderTopColor: theme.colors.hairline }]}>
           {session.status === 'scheduled' ? (
             <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>Presensi belum dibuka</Text>
+          ) : record?.attendanceStatus === 'excused' ? (
+            <Text style={[typography.caption, styles.tebal, { color: theme.colors.textSecondary }]}>
+              Izin (bebas denda)
+            </Text>
           ) : record ? (
             <Text style={[typography.caption, styles.tebal, { color: theme.colors.success }]}>
-              Hadir{record.timestamp ? ` ${formatJamWIB(record.timestamp)} WIB` : ''}
+              {record.attendanceStatus === 'present_late' ? 'Hadir terlambat' : 'Hadir'}
+              {record.timestamp ? ` ${formatJamWIB(record.timestamp)} WIB` : ''}
             </Text>
           ) : dibuka ? (
             <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>Belum presensi</Text>

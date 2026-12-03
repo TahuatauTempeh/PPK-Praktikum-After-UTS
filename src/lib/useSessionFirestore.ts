@@ -8,10 +8,20 @@
  * Dipakai oleh SessionScreen dan layar Asisten untuk data Firestore realtime.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { useAuth } from '@/context/auth-context';
 
 import { listenMyAttendance, listenSessionAttendance, type AttendanceDoc } from '@/lib/attendance-service';
-import { closeSession, listenAllSessions, listenSession, openSession, type ActionResult, type FirestoreSession } from '@/lib/session-actions';
+import {
+  closeSession,
+  listenAllSessions,
+  listenSession,
+  openSession,
+  type ActionResult,
+  type FirestoreSession,
+  type PemanggilSesi,
+} from '@/lib/session-actions';
 import type { UserProfile } from '@/types';
 
 // ─── Realtime: Seluruh Sesi (untuk sinkronisasi jadwal Asisten & Praktikan) ───
@@ -68,8 +78,14 @@ export function useSessionManage(sessionId: string): UseSessionManageResult {
     return unsub;
   }, [sessionId]);
 
-  const handleOpen = useCallback(() => openSession(sessionId), [sessionId]);
-  const handleClose = useCallback(() => closeSession(sessionId), [sessionId]);
+  // Sprint 4: Asprak yang bukan penanggung jawab mendapat pesan jelas sebelum ditolak rules.
+  const { profile } = useAuth();
+  const pemanggil = useMemo<PemanggilSesi | undefined>(
+    () => (profile ? { uid: profile.id, role: profile.role, isAdmin: profile.isAdmin } : undefined),
+    [profile],
+  );
+  const handleOpen = useCallback(() => openSession(sessionId, pemanggil), [sessionId, pemanggil]);
+  const handleClose = useCallback(() => closeSession(sessionId, pemanggil), [sessionId, pemanggil]);
 
   return {
     session,

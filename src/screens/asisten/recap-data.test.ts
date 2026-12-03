@@ -78,6 +78,19 @@ describe('buildRecap', () => {
     expect(recap).toMatchObject({ total: 2, present: 1, percent: 50 });
   });
 
+  it('terlambat dihitung hadir, izin tidak dihitung hadir maupun tidak hadir', () => {
+    const sessions = [session({ id: 's1', date: '2026-11-20', participantIds: ['u1', 'u2', 'u3', 'u4'] })];
+    const rows = [
+      { ...attendance('s1', 'u1'), status: 'present_on_time' as const },
+      { ...attendance('s1', 'u2'), status: 'present_late' as const },
+      { ...attendance('s1', 'u3'), status: 'excused' as const },
+    ];
+
+    const recap = buildRecap(sessions, rows, null, '');
+
+    expect(recap.rows[0]).toMatchObject({ total: 4, present: 2, late: 1, excused: 1, absent: 1, percent: 50 });
+  });
+
   it('memfilter satu sesi yang dipilih', () => {
     const sessions = [
       session({ id: 's1', date: '2026-11-20' }),

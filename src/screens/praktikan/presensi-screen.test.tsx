@@ -40,6 +40,8 @@ const SESI: SesiPresensiTampil = {
   laboratorium: 'Lab A201',
   asisten: 'Raka Pratama',
   status: 'open',
+  batasTepatWaktu: '08.15',
+  dendaTerlambat: 10_000,
 };
 
 const LAB = { isActive: true, latitude: -7.05, longitude: 110.44, radiusMeters: 100 };
@@ -137,14 +139,64 @@ describe('<PresensiTampilan />', () => {
   });
 
   it('menampilkan hasil sukses dari server dan menyembunyikan tombol presensi', async () => {
-    const m = model({ kirim: { tahap: 'berhasil', jam: '08.07', distanceMeters: 23, radiusMeters: 100 } });
+    const m = model({
+      kirim: {
+        tahap: 'berhasil', jam: '08.07', distanceMeters: 23, radiusMeters: 100,
+        status: 'present_on_time', lateMinutes: 0, denda: null,
+      },
+    });
     const { getByText, queryByText } = await render(<PresensiTampilan model={m} aksi={aksi()} />);
 
     expect(getByText('Presensi berhasil')).toBeTruthy();
+    expect(getByText('Tepat waktu')).toBeTruthy();
+    expect(queryByText('Hadir terlambat')).toBeNull();
     expect(getByText('Tercatat pukul 08.07 WIB · 23 m dari Lab A201')).toBeTruthy();
     expect(getByText('Lihat riwayat kehadiran')).toBeTruthy();
     expect(queryByText('Presensi sekarang')).toBeNull();
     expect(queryByText('Pemeriksaan lokasi')).toBeNull();
+  });
+
+  it('presensi terlambat menampilkan menit terlambat dan tagihan denda yang dibuat', async () => {
+    const m = model({
+      kirim: {
+        tahap: 'berhasil', jam: '08.22', distanceMeters: 23, radiusMeters: 100,
+        status: 'present_late', lateMinutes: 7, denda: 15_000,
+      },
+    });
+    const { getByText, queryByText } = await render(<PresensiTampilan model={m} aksi={aksi()} />);
+
+    expect(getByText('Presensi berhasil')).toBeTruthy();
+    expect(getByText('Hadir terlambat')).toBeTruthy();
+    expect(getByText('Terlambat 7 menit. Tagihan denda sebesar Rp15.000 dibuat.')).toBeTruthy();
+    expect(queryByText('Tepat waktu')).toBeNull();
+  });
+
+  it('presensi terlambat yang sudah tercatat tetap menampilkan keterlambatan', async () => {
+    const m = model(
+      { catatan: { jam: '08.22', adaBuktiLokasi: true, distanceMeters: 23, status: 'present_late', lateMinutes: 7 } },
+      { jamPresensi: '08.22' }
+    );
+    const { getByText } = await render(<PresensiTampilan model={m} aksi={aksi()} />);
+
+    expect(getByText('Sudah presensi')).toBeTruthy();
+    expect(getByText('Terlambat 7 menit. Tagihan denda sebesar Rp10.000 tercatat.')).toBeTruthy();
+  });
+
+  it('izin yang disetujui tampil sebagai tidak hadir dan bebas denda', async () => {
+    const m = model(
+      { catatan: { jam: '--.--', adaBuktiLokasi: false, distanceMeters: null, status: 'excused', lateMinutes: 0 } },
+      { jamPresensi: '--.--' }
+    );
+    const { getByText, queryByText } = await render(<PresensiTampilan model={m} aksi={aksi()} />);
+
+    expect(getByText('Izin disetujui')).toBeTruthy();
+    expect(getByText('Kamu tercatat izin (tidak hadir) di sesi ini dan bebas denda.')).toBeTruthy();
+    expect(queryByText('Sudah presensi')).toBeNull();
+  });
+
+  it('sebelum presensi menampilkan batas tepat waktu', async () => {
+    const { getByText } = await render(<PresensiTampilan model={model()} aksi={aksi()} />);
+    expect(getByText('Batas tepat waktu 08.15 WIB')).toBeTruthy();
   });
 
   it('menampilkan notice gagal dan tombol coba lagi tanpa status sukses', async () => {
@@ -158,7 +210,7 @@ describe('<PresensiTampilan />', () => {
 
   it('menandai presensi lama tanpa bukti lokasi', async () => {
     const m = model(
-      { catatan: { jam: '08.05', adaBuktiLokasi: false, distanceMeters: null } },
+      { catatan: { jam: '08.05', adaBuktiLokasi: false, distanceMeters: null, status: 'present_on_time', lateMinutes: 0 } },
       { jamPresensi: '08.05' }
     );
     const { getByText } = await render(<PresensiTampilan model={m} aksi={aksi()} />);

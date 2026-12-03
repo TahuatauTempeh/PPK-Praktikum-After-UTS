@@ -139,6 +139,7 @@ function RootNavigator() {
 
             <Stack.Protected guard={profile?.role === 'asprak'} redirectTo={homeHrefFor(profile)}>
                 <Stack.Screen name="(asprak)" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="asprak/sesi/[id]" options={{ animation: 'slide_from_right' }} />
             </Stack.Protected>
 
             <Stack.Screen name="index" />
