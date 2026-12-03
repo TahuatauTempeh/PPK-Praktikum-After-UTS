@@ -267,7 +267,8 @@ Aturan umum:
 | `/(asprak)/sesi` | Sesi Saya (khusus Asprak, dari menu Beranda): sesi tanggung jawab, dikelompokkan Sedang Berlangsung, Akan Datang, Selesai |
 | `/asprak/sesi/[id]` | Detail sesi Asprak: buka/tutup, batas tepat waktu, presensi Tepat Waktu, Terlambat, Izin (Bebas Denda), Belum Hadir |
 | `/(praktikan)` | Jadwal Praktikan |
-| `/(praktikan)/riwayat`, `/(praktikan)/izin`, `/(praktikan)/peta`, `/(praktikan)/profil` | Riwayat, izin, peta, profil |
+| `/(praktikan)/riwayat`, `/(praktikan)/izin`, `/(praktikan)/peta`, `/(praktikan)/tagihan` | Tab riwayat, izin, peta, tagihan |
+| `/profil` | Profil praktikan, dibuka dari avatar di bar atas layar tab (bukan tab) |
 | `/praktikan/sesi/[id]` | Detail sesi dan tautan ke halaman presensi |
 | `/praktikan/presensi/[id]` | Presensi berbasis lokasi: izin lokasi, jarak ke lab, konfirmasi |
 

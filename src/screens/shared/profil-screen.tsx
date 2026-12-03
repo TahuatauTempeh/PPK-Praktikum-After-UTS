@@ -2,8 +2,11 @@
  * Profil pengguna: kartu identitas, email akun, dan keluar (UC-12).
  * Satu layar untuk praktikan, asprak, dan aslab; bahasa visualnya mengikuti sisi praktikan
  * supaya semua peran melihat halaman yang sama.
+ * Praktikan membukanya dari tombol avatar di Hero (bukan tab), jadi rutenya memasang
+ * `denganKembali` untuk menampilkan tombol Kembali.
  */
 
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -31,7 +34,15 @@ function BarisInfo({ label, nilai }: { label: string; nilai: string }) {
   );
 }
 
-export default function ProfilScreen() {
+// Tanpa tab bar di bawah, layar harus menghormati area aman bawah juga.
+const SEMUA_TEPI = ['top', 'left', 'right', 'bottom'] as const;
+
+function kembali() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(praktikan)');
+}
+
+export default function ProfilScreen({ denganKembali = false }: { denganKembali?: boolean }) {
   const theme = useTheme();
   const { mode, setMode } = useThemePreference();
   const { profile, signOut } = useAuth();
@@ -50,7 +61,27 @@ export default function ProfilScreen() {
 
   return (
     <>
-      <Layar>
+      <Layar edges={denganKembali ? SEMUA_TEPI : undefined}>
+        {denganKembali ? (
+          <View style={styles.header}>
+            <Pressable
+              onPress={kembali}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali"
+              style={({ pressed }) => [styles.kembali, pressed && styles.ditekan]}
+            >
+              <Ikon nama="kembali" ukuran={20} warna={theme.colors.onHero} />
+            </Pressable>
+            <Text
+              accessibilityRole="header"
+              style={[typography.sectionTitle, styles.judulHeader, { color: theme.colors.onHero }]}
+            >
+              Profil
+            </Text>
+            <View style={styles.penyeimbang} />
+          </View>
+        ) : null}
+
         <KartuProfil
           nama={profile.name}
           nomor={profile.nim}
@@ -124,6 +155,11 @@ export default function ProfilScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  // Sama dengan header Detail Sesi: area sentuh 44 px, panah langsung di gradien halaman.
+  kembali: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  judulHeader: { flex: 1, textAlign: 'center' },
+  penyeimbang: { width: 44 },
   bagian: {
     gap: 10,
     marginTop: 4,

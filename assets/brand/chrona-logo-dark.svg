@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="336 189 884 241" width="884" height="241" role="img" aria-label="Chrona">
+<title>Chrona</title>
+<defs>
+  <linearGradient id="ld-ring" gradientUnits="userSpaceOnUse" x1="380" y1="205" x2="560" y2="425">
+    <stop offset="0" stop-color="#3A6BDD"/><stop offset=".55" stop-color="#5C86E8"/><stop offset="1" stop-color="#D5E3FF"/>
+  </linearGradient>
+  <linearGradient id="ld-tip" gradientUnits="userSpaceOnUse" x1="450" y1="0" x2="572" y2="0">
+    <stop offset="0" stop-color="#8FB0FF" stop-opacity="0"/><stop offset="1" stop-color="#D5E3FF" stop-opacity=".85"/>
+  </linearGradient>
+  <linearGradient id="ld-fold" gradientUnits="userSpaceOnUse" x1="388.5" y1="271.5" x2="488.6" y2="252.8">
+    <stop offset="0" stop-color="#DCE7FF" stop-opacity="0"/><stop offset="1" stop-color="#DCE7FF" stop-opacity=".75"/>
+  </linearGradient>
+  <linearGradient id="ld-band" gradientUnits="userSpaceOnUse" x1="410" y1="330" x2="560" y2="400">
+    <stop offset="0" stop-color="#5C86E8"/><stop offset="1" stop-color="#D5E3FF"/>
+  </linearGradient>
+  <radialGradient id="ld-glow" gradientUnits="userSpaceOnUse" cx="350" cy="400" r="110">
+    <stop offset="0" stop-color="#D5E3FF" stop-opacity=".8"/><stop offset="1" stop-color="#D5E3FF" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<g>
+  <path d="M572 250C552 220 505 193 457 193A116.5 116.5 0 0 0 457 426C505 426 548 404 572 365L480 365C445 365 418 346 397 317C414 280 447 250 487 250Z" fill="url(#ld-ring)"/>
+  <path d="M572 250C552 220 505 193 457 193A116.5 116.5 0 0 0 457 426C505 426 548 404 572 365L480 365C445 365 418 346 397 317C414 280 447 250 487 250Z" fill="url(#ld-glow)"/>
+  <path d="M572 250C552 220 505 193 457 193A116.5 116.5 0 0 0 457 426C505 426 548 404 572 365L480 365C445 365 418 346 397 317C414 280 447 250 487 250Z" fill="url(#ld-tip)"/>
+  <path d="M380 226L487 250C447 250 414 280 397 317Z" fill="url(#ld-fold)"/>
+  <path d="M397 317C418 346 445 365 480 365L572 365C555.44 391.90 529.84 410.72 499.80 419.80Z" fill="url(#ld-band)"/>
+  <path d="M397 317L499.80 419.80C486.29 423.88 471.89 426.00 457 426A116.5 116.5 0 0 1 398 410C388 380 388 345 397 317Z" fill="#DCE7FF"/>
+</g>
+<path d="M471.7 321.7L516.7 276.7" stroke="#EAF0FF" stroke-width="13" stroke-linecap="round"/>
+<circle cx="471.7" cy="321.7" r="10" fill="#EAF0FF"/>
+<g fill="#EAF0FF">
+  <path d="M738.5 299.3A49 49 0 1 0 738.5 337.3L720.3 337.3A33 33 0 1 1 720.3 299.3Z"/>
+  <rect x="754" y="234" width="16" height="131.7"/>
+  <rect x="1199.7" y="318.3" width="16" height="47.4"/>
+</g>
+<g fill="none" stroke="#EAF0FF" stroke-width="16">
+  <path d="M762 330V312A35 35 0 0 1 832 312V365.7"/>
+  <path d="M864.7 365.7V310A32 32 0 0 1 896.7 278.7H903.3"/>
+  <circle cx="957.8" cy="318.3" r="41.5"/>
+  <path d="M1028 365.7V311.5A34.15 34.15 0 0 1 1096.3 311.5V365.7"/>
+  <circle cx="1166.7" cy="318.3" r="41"/>
+</g>
+</svg>

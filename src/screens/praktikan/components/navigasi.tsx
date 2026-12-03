@@ -22,7 +22,6 @@ const TAB: Record<string, { label: string; ikon: IkonNama }> = {
   izin: { label: 'Izin', ikon: 'izin' },
   peta: { label: 'Peta', ikon: 'lokasi' },
   tagihan: { label: 'Tagihan', ikon: 'riwayat' },
-  profil: { label: 'Profil', ikon: 'profil' },
 };
 
 const RUTE: Record<
@@ -32,14 +31,12 @@ const RUTE: Record<
   | '/(praktikan)/izin'
   | '/(praktikan)/peta'
   | '/(praktikan)/tagihan'
-  | '/(praktikan)/profil'
 > = {
   index: '/(praktikan)',
   riwayat: '/(praktikan)/riwayat',
   izin: '/(praktikan)/izin',
   peta: '/(praktikan)/peta',
   tagihan: '/(praktikan)/tagihan',
-  profil: '/(praktikan)/profil',
 };
 
 const JARAK = 8;
