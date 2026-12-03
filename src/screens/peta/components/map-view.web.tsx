@@ -29,6 +29,7 @@ export function PlatformMapView({
   banner,
   onMapError,
   onCenterRequest,
+  onUbahLab,
 }: MapViewProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -197,6 +198,7 @@ export function PlatformMapView({
             <LabActivityCard
               item={selectedItem}
               onClose={() => onSelectLab(null)}
+              onUbah={onUbahLab ? () => onUbahLab(selectedItem.lab.id) : undefined}
             />
           </ScrollView>
         ) : null}

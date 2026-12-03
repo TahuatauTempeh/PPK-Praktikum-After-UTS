@@ -4,12 +4,19 @@
  */
 
 import { BlurTargetView } from 'expo-blur';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused, type Href } from 'expo-router';
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useReportBlurTarget } from '@/context/blur-target';
-import { PetaScreen } from '@/screens/peta/peta-screen';
+import { PetaScreen, type KelolaLabPeta } from '@/screens/peta/peta-screen';
+
+// Aslab mengelola lab langsung dari peta: Tambah dan Ubah lab memakai form lab Aslab yang sama
+// dengan tab Lab. Lab dinonaktifkan dari form (tidak dihapus), lalu hilang dari peta.
+const kelolaLab: KelolaLabPeta = {
+    onTambah: () => router.push('/aslab/lab/baru' as Href),
+    onUbah: (labId) => router.push({ pathname: '/aslab/lab/[id]', params: { id: labId } } as Href),
+};
 
 export default function PetaAslabRoute() {
     const focused = useIsFocused();
@@ -22,7 +29,7 @@ export default function PetaAslabRoute() {
 
     return (
         <BlurTargetView ref={blurTarget} style={styles.container}>
-            <PetaScreen />
+            <PetaScreen kelolaLab={kelolaLab} />
         </BlurTargetView>
     );
 }

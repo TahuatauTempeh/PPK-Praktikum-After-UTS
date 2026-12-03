@@ -790,6 +790,7 @@ Repo tidak punya test suite otomatis.
 | 3 Des 2026 | Tab bar Praktikan dari 6 menjadi 5 tab: Profil keluar dari tab dan dibuka lewat avatar huruf depan di `BarAtas` baru di atas `Hero` (rute tumpuk `/profil` dengan tombol kembali) |
 | 3 Des 2026 | Hub Asisten: `BarAtas` (logo Chrona, chip peran, avatar ke tab Profil) dipindah ke komponen bersama; menu dibagi kelompok PRAKTIKUM, TINJAU, dan KELOLA DATA menggantikan satu grid MENU |
 | 3 Des 2026 | Dashboard Aslab memakai `BarAtas` yang sama (logo Chrona, chip Aslab/Admin, avatar ke tab Akun `/(aslab)/akun`) di atas sapaan |
+| 3 Des 2026 | Peta Aslab (`/(aslab)/peta-lab`) mengelola lab: tombol Tambah (`primaryFill`) di header membuka `/aslab/lab/baru`, tombol "Ubah lab" di kartu detail lab membuka `/aslab/lab/[id]`. Diaktifkan lewat prop `kelolaLab` di `PetaScreen`, jadi Peta praktikan dan asisten tidak berubah. Lab dinonaktifkan dari form, tidak dihapus |
 
 Perbaikan kontras 14 November 2026:
 

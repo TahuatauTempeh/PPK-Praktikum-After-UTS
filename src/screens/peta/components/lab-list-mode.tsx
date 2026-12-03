@@ -19,6 +19,8 @@ export interface LabListModeProps {
   bottomInset?: number;
   headerSlot?: React.ReactNode;
   onFocusOnMap?: (labId: string) => void;
+  /** Hanya Peta Aslab: membuka form ubah lab dari kartu yang sedang dibuka. */
+  onUbahLab?: (labId: string) => void;
 }
 
 export function LabListMode({
@@ -28,6 +30,7 @@ export function LabListMode({
   bottomInset = 0,
   headerSlot,
   onFocusOnMap,
+  onUbahLab,
 }: LabListModeProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -67,7 +70,11 @@ export function LabListMode({
         if (isExpanded) {
           return (
             <View key={item.lab.id} style={styles.expandedDetail}>
-              <LabActivityCard item={item} onClose={() => onSelectLab(null)} />
+              <LabActivityCard
+                item={item}
+                onClose={() => onSelectLab(null)}
+                onUbah={onUbahLab ? () => onUbahLab(item.lab.id) : undefined}
+              />
               {onFocusOnMap ? (
                 <Pressable
                   onPress={() => onFocusOnMap(item.lab.id)}
