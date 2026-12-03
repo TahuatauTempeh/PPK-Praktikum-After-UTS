@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import React from 'react';
 
 import { getWibDateAndTime } from '@/lib/laboratory-activity';
@@ -23,7 +24,7 @@ function mockEmit<T>(items: () => T[]) {
   };
 }
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/context/auth-context', () => ({
   useAuth: () => ({ profile: { id: 'aslab-1', name: 'Rina', role: 'aslab', isAdmin: false } }),
 }));
@@ -94,6 +95,15 @@ it('menampilkan KPI, status lab, jadwal, dan keuangan denda lab kelolaan', async
   expect(screen.getByText('Budi · 123')).toBeTruthy();
   expect(screen.getByText('Lunas')).toBeTruthy();
   expect(screen.getByText('Pemasukan terverifikasi Rp10.000')).toBeTruthy();
+});
+
+it('bar atas menampilkan logo Chrona, peran Aslab, dan avatar ke tab Akun', async () => {
+  await render(<AslabDashboardScreen />);
+
+  expect(screen.getByLabelText('Chrona')).toBeTruthy();
+  expect(screen.getByText('Aslab')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Buka profil' }));
+  expect(router.navigate).toHaveBeenCalledWith('/(aslab)/akun');
 });
 
 it('navigasi periode memindahkan sesi besok ke Akan Datang', async () => {

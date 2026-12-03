@@ -10,6 +10,7 @@ import type { FirestoreSession } from '@/lib/session-actions';
 import { AssistantScreen } from '@/screens/asisten/components/assistant-screen';
 import { AssistantText } from '@/screens/asisten/components/assistant-text';
 import { formatSessionDate } from '@/screens/asisten/session-format';
+import { BarAtas } from '@/screens/shared/components/bar-atas';
 import { tokens, useThemedStyles, type Theme } from '@/theme';
 import type { DashboardPeriodFilter } from '@/types';
 
@@ -52,6 +53,8 @@ function DashboardContent({ onRetry }: { onRetry: () => void }) {
 
   return (
     <AssistantScreen edges={['top', 'left', 'right']}>
+      {/* Bar atas bersama: logo Chrona, chip peran, avatar ke tab Akun (Profil) Aslab. */}
+      <BarAtas profilHref="/(aslab)/akun" />
       <AssistantText variant="greeting" style={styles.onHero}>
         Halo, {profile?.name ?? 'Aslab'}
       </AssistantText>

@@ -789,6 +789,7 @@ Repo tidak punya test suite otomatis.
 | 1 Des 2026 | Token `inputBorder` menggantikan garis tegas hardcoded di form izin, kesan pesan, dan review izin; ikon/judul hero Praktikan memakai `onHero`; error Dashboard Aslab punya tombol Coba lagi |
 | 3 Des 2026 | Tab bar Praktikan dari 6 menjadi 5 tab: Profil keluar dari tab dan dibuka lewat avatar huruf depan di `BarAtas` baru di atas `Hero` (rute tumpuk `/profil` dengan tombol kembali) |
 | 3 Des 2026 | Hub Asisten: `BarAtas` (logo Chrona, chip peran, avatar ke tab Profil) dipindah ke komponen bersama; menu dibagi kelompok PRAKTIKUM, TINJAU, dan KELOLA DATA menggantikan satu grid MENU |
+| 3 Des 2026 | Dashboard Aslab memakai `BarAtas` yang sama (logo Chrona, chip Aslab/Admin, avatar ke tab Akun `/(aslab)/akun`) di atas sapaan |
 
 Perbaikan kontras 14 November 2026:
 
