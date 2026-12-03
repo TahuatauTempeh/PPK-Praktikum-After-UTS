@@ -37,17 +37,33 @@ jobs:
 
       - name: Generate Expo router types
         run: |
-          # Use expo export to generate router types reliably
-          npx expo export -p web > /tmp/expo-export.log 2>&1
+          # Use expo start --web to generate router types (Metro generates .expo/types/router.d.ts)
+          npx expo start --web > /tmp/expo.log 2>&1 &
+          EXPO_PID=$!
+          # Give Metro enough time to fully start and scan all routes
+          echo "Waiting for Metro to fully start and scan routes..."
+          sleep 45
+          # Now check for complete types
+          for i in {1..20}; do
+            if [ -f .expo/types/router.d.ts ]; then
+              if grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
+                echo "Router types complete with /(aslab)/akun at iteration $i"
+                break
+              fi
+              echo "Router types file exists but incomplete (iteration $i)"
+            fi
+            sleep 3
+          done
+          kill $EXPO_PID 2>/dev/null || true
           # Verify types were generated and contain required route
           if [ ! -f .expo/types/router.d.ts ]; then
             echo "ERROR: Router types not generated"
-            cat /tmp/expo-export.log
+            cat /tmp/expo.log
             exit 1
           fi
           if ! grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
             echo "ERROR: /(aslab)/akun route not found in generated types"
-            cat /tmp/expo-export.log
+            cat /tmp/expo.log
             echo "--- Generated router.d.ts ---"
             cat .expo/types/router.d.ts
             exit 1
