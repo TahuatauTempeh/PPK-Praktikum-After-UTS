@@ -40,8 +40,11 @@ jobs:
           # Start Metro to generate router types
           npx expo start --web > /tmp/expo.log 2>&1 &
           EXPO_PID=$!
-          # Wait for Metro to fully scan routes (need longer than just file creation)
-          for i in {1..60}; do
+          # Give Metro time to fully start and scan all routes before we even check
+          echo "Waiting for Metro to fully start and scan routes..."
+          sleep 30
+          # Now check for complete types
+          for i in {1..30}; do
             if [ -f .expo/types/router.d.ts ]; then
               # Check if akun route is in types
               if grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
