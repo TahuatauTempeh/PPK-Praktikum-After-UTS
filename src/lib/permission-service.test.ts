@@ -3,6 +3,7 @@ import {
   Timestamp,
   collection,
   doc,
+  getDoc,
   getDocs,
   runTransaction,
   serverTimestamp,
@@ -53,11 +54,16 @@ jest.mock('@/lib/firebase/audit', () => ({
 
 jest.mock('@/lib/firebase/firestore', () => ({
   getDb: jest.fn(() => ({})),
-  COLLECTIONS: { permissionRequests: 'permissionRequests', attendance: 'attendance', users: 'users' },
+  COLLECTIONS: { permissionRequests: 'permissionRequests', attendance: 'attendance', users: 'users', sessions: 'sessions' },
 }));
 
 jest.mock('@/lib/firebase/errors', () => ({
   mapFirebaseError: jest.fn(() => ({ code: 'unknown', message: 'Pesan Firebase.' })),
+}));
+
+jest.mock('@/lib/payment-service', () => ({
+  assessRejectedPermissionFine: jest.fn().mockResolvedValue(undefined),
+  assessAbsentFines: jest.fn().mockResolvedValue(undefined),
 }));
 
 function snapshot(
@@ -154,6 +160,7 @@ describe('ajukanIzin', () => {
     jest.mocked(collection).mockReturnValue({ path: 'permissionRequests' } as never);
     jest.mocked(doc).mockReturnValue({ id: 'p-baru' } as never);
     jest.mocked(serverTimestamp).mockReturnValue('SERVER_TS' as never);
+    jest.mocked(getDoc).mockResolvedValue({ exists: () => false, data: () => undefined } as never);
     jest.mocked(getDocs).mockResolvedValue({ empty: true } as never);
     batch.commit.mockResolvedValue(undefined);
     jest.mocked(writeBatch).mockReturnValue(batch as never);
@@ -260,6 +267,41 @@ describe('ajukanIzin', () => {
 
     expect(writeBatch).not.toHaveBeenCalled();
   });
+
+  it('menolak pengajuan izin pada sesi yang sudah ditutup', async () => {
+    jest.mocked(getDoc).mockResolvedValueOnce({
+      exists: () => true,
+      data: () => ({ status: 'closed' }),
+    } as never);
+
+    await expect(
+      ajukanIzin({
+        sessionId: 's-closed',
+        userId: 'u1',
+        userName: 'Bunga Maharani',
+        reason: 'Sakit demam dan harus istirahat.',
+        sesiBerizin: new Set(),
+      })
+    ).rejects.toMatchObject({ code: 'izin/tidak-valid' });
+
+    expect(writeBatch).not.toHaveBeenCalled();
+  });
+
+  it('mengizinkan pengajuan izin bila server sesi tidak terjangkau (offline)', async () => {
+    jest.mocked(getDoc).mockRejectedValueOnce({ code: 'unavailable' } as never);
+    jest.mocked(getDocs).mockResolvedValueOnce({ empty: true } as never);
+
+    const hasil = await ajukanIzin({
+      sessionId: 's-offline',
+      userId: 'u1',
+      userName: 'Bunga Maharani',
+      reason: 'Sakit demam dan harus istirahat.',
+      sesiBerizin: new Set(),
+    });
+
+    expect(hasil.izin.sessionId).toBe('s-offline');
+    expect(batch.set).toHaveBeenCalled();
+  });
 });
 
 describe('tinjauIzin', () => {
@@ -343,6 +385,16 @@ describe('tinjauIzin', () => {
 
     expect(ditulis.map((w) => w.path)).toEqual(['permissionRequests/izin-1']);
     expect(ditulis[0].data).toMatchObject({ status: 'rejected', reviewNote: null });
+  });
+
+  it('izin ditolak memanggil assessRejectedPermissionFine (best-effort)', async () => {
+    siapkan();
+    const { assessRejectedPermissionFine } = jest.requireMock('@/lib/payment-service');
+    const mockAssess = jest.mocked(assessRejectedPermissionFine);
+
+    await tinjauIzin({ id: 'izin-1', keputusan: 'rejected', catatan: '', reviewerId: 'a1' });
+
+    expect(mockAssess).toHaveBeenCalledWith('izin-1');
   });
 
   it('menolak menerima izin bila praktikan sudah presensi', async () => {

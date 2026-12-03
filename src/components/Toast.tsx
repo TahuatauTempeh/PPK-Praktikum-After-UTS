@@ -18,6 +18,7 @@ interface ToastProps {
   duration?: number;
 }
 
+// Pemetaan tipe toast ke ikon dan token warna tema
 const toastConfig = {
   success: { icon: '✅', bgKey: 'successSoft' as const, textKey: 'success' as const },
   error: { icon: '❌', bgKey: 'errorSoft' as const, textKey: 'error' as const },
@@ -31,6 +32,7 @@ export function Toast({ visible, type, message, onDismiss, duration = 3000 }: To
   const [opacity] = useState(() => new Animated.Value(0));
   const config = toastConfig[type];
 
+  // Animasikan keluar ke atas lalu panggil onDismiss setelah animasi selesai
   const handleDismiss = useCallback(() => {
     Animated.parallel([
       Animated.timing(translateY, {

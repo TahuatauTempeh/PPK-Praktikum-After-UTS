@@ -172,6 +172,7 @@ describe('submitAttendanceViaTransaction', () => {
       classId: 'c1',
       laboratoryId: 'lab-a',
       attendanceId: 's1_u1',
+      reason: 'late',
       lateMinutes: 7,
       amount: 15_000,
       status: 'unpaid',

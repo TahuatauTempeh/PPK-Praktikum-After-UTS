@@ -381,6 +381,9 @@ export interface LabMembership {
 
 export type FinePaymentStatus = 'unpaid' | 'pending' | 'success' | 'failed';
 
+/** Alasan tagihan denda (Sprint 4 kesepakatan tim): 'late' = keterlambatan, 'absent' = tidak hadir tanpa izin */
+export type FineReason = 'late' | 'absent';
+
 /** Dokumen `fines/{sessionId}_{userId}` */
 export interface Fine {
   id: string; // "{sessionId}_{userId}"
@@ -392,7 +395,9 @@ export interface Fine {
   sessionDate: string; // YYYY-MM-DD
   classId: string;
   laboratoryId: string;
-  attendanceId: string; // "{sessionId}_{userId}"
+  attendanceId: string | null; // "{sessionId}_{userId}" atau null untuk denda alpa
+  /** Sprint 4: membedakan denda keterlambatan vs denda alpa */
+  reason: FineReason;
   lateMinutes: number;
   amount: number; // nominal tetap (IDR)
   status: FinePaymentStatus;

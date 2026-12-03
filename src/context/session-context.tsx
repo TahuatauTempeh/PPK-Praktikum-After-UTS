@@ -46,6 +46,8 @@ type SessionAction =
   | { type: 'SUBMIT_ATTENDANCE'; payload: AttendanceRecord };
 
 // ─── Reducer ─────────────────────────────────────────────────────────────────
+// Mengolah perubahan state secara deterministik: tambah sesi selalu mulai 'scheduled',
+// buka sesi hanya dari 'scheduled' -> 'open', dan tutup sesi hanya dari 'open' -> 'closed'.
 
 function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
@@ -107,6 +109,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(sessionReducer, initialState);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
+  // Sinkronkan identitas user aktif dari AuthContext (menggantikan selector dummy Sprint 1)
   const { profile, signOut } = useAuth();
 
   const currentUser = useMemo<User | null>(
@@ -122,11 +125,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [profile]
   );
 
+  // Gabungkan state sesi/presensi lokal dengan user aktif yang sedang login
   const stateWithUser = useMemo<SessionState>(
     () => ({ ...state, currentUser }),
     [state, currentUser]
   );
 
+  // Tampilkan notifikasi toast global dengan ID unik agar animasi ulang selalu terpicu
   const showToast = useCallback((type: ToastMessage['type'], message: string) => {
     const id = `toast-${Date.now()}`;
     setToast({ id, type, message });
@@ -148,6 +153,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  // Validasi transisi status sesi sebelum dispatch: hanya sesi 'scheduled' yang boleh dibuka
   const openSession = useCallback(
     (sessionId: string): { success: boolean; message: string } => {
       const session = state.sessions.find((s) => s.id === sessionId);

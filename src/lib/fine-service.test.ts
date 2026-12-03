@@ -56,6 +56,7 @@ describe('buildFineDoc', () => {
     expect(dokumen).toEqual({
       ...DATA,
       attendanceId: 's1_u2',
+      reason: 'late',
       status: 'unpaid',
       latestOrderId: null,
       paidAt: null,

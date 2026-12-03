@@ -84,6 +84,7 @@ interface SubmitAttendanceResponse {
  */
 export const JALUR_PRESENSI = 'fallback' as 'callable' | 'fallback';
 
+// Pilih jalur presensi otomatis: 'callable' (Cloud Functions/Blaze) atau 'fallback' (transaksi client/Spark)
 export function submitAttendanceWithLocation(
   sessionId: string,
   position: DevicePosition,
@@ -196,6 +197,7 @@ export function listenAllAttendance(
 }
 
 // ─── Realtime: semua kehadiran dalam satu sesi (untuk rekap asisten) ──────────
+// Menggunakan onSnapshot agar setiap presensi baru dari praktikan langsung muncul di layar asisten.
 
 export function listenSessionAttendance(
   sessionId: string,
@@ -218,6 +220,7 @@ export function listenSessionAttendance(
 }
 
 // ─── Realtime: status presensi satu praktikan di satu sesi ───────────────────
+// Memeriksa dokumen deterministik `{sessionId}_{uid}` milik user agar status hadir selalu sinkron.
 
 export function listenMyAttendance(
   sessionId: string,

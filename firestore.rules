@@ -376,9 +376,13 @@ service cloud.firestore {
 
     match /permissionRequests/{requestId} {
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAsisten());
+      // Tolak pengajuan izin pada sesi yang sudah ditutup atau tidak ditemukan.
       allow create: if isAuthenticated()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && request.resource.data.sessionId is string
+        && exists(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId))
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status != 'closed';
       allow update: if isAsisten();
       allow delete: if false;
     }

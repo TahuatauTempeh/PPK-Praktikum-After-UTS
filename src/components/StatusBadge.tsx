@@ -4,6 +4,7 @@ import { radius, spacing, typography, useTheme, type ThemeColors } from '@/theme
 
 export type StatusTone = 'success' | 'primary' | 'neutral' | 'error';
 
+// Pemetaan tiap tone status ke token warna latar, teks, dan titik indikator tema
 const TONES: Record<StatusTone, { bg: keyof ThemeColors; fg: keyof ThemeColors; dot: keyof ThemeColors }> = {
   success: { bg: 'successSoft', fg: 'success', dot: 'success' },
   primary: { bg: 'primarySoft', fg: 'primary', dot: 'primary' },

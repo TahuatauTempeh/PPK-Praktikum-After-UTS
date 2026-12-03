@@ -25,6 +25,7 @@ import {
 import type { UserProfile } from '@/types';
 
 // ─── Realtime: Seluruh Sesi (untuk sinkronisasi jadwal Asisten & Praktikan) ───
+// Memasang listener onSnapshot ke koleksi sessions saat hook mount dan otomatis melepasnya (unsub) saat unmount.
 
 export function useFirestoreSchedule() {
   const [firestoreSessions, setFirestoreSessions] = useState<FirestoreSession[]>([]);
@@ -49,6 +50,7 @@ export function useFirestoreSchedule() {
 }
 
 // ─── Asisten: kelola satu sesi ────────────────────────────────────────────────
+// Menggabungkan 2 listener realtime sekaligus: detail status sesi dan daftar hadir masuk.
 
 export interface UseSessionManageResult {
   session: FirestoreSession | null;
@@ -98,6 +100,7 @@ export function useSessionManage(sessionId: string): UseSessionManageResult {
 
 // ─── Praktikan: status presensi diri sendiri di satu sesi (baca saja) ───────
 // Presensi dikirim dari halaman presensi lewat usePresensi, bukan dari hook ini.
+// Hook ini memantau perubahan status sesi (scheduled/open/closed) dan catatan hadir milik user.
 
 export interface UseMyAttendanceResult {
   session: FirestoreSession | null;

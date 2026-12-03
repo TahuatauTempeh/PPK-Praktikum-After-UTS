@@ -40,6 +40,8 @@ export interface DataTagihanBaru {
   laboratoryId: string;
   lateMinutes: number;
   amount: number;
+  /** Sprint 4: 'late' = keterlambatan, 'absent' = tidak hadir tanpa izin */
+  reason?: 'late' | 'absent';
 }
 
 /**
@@ -58,6 +60,7 @@ export function buildFineDoc(data: DataTagihanBaru, waktu: unknown): Record<stri
     classId: data.classId,
     laboratoryId: data.laboratoryId,
     attendanceId: id,
+    reason: data.reason ?? 'late',
     lateMinutes: data.lateMinutes,
     amount: data.amount,
     status: 'unpaid',
@@ -97,6 +100,7 @@ export function toFine(snapshot: DocumentSnapshot<DocumentData>): Fine {
     classId: teks(data.classId),
     laboratoryId: teks(data.laboratoryId),
     attendanceId: teks(data.attendanceId) || snapshot.id,
+    reason: data.reason === 'absent' ? 'absent' : 'late',
     lateMinutes: angka(data.lateMinutes),
     amount: angka(data.amount),
     status: STATUS_BAYAR.includes(data.status) ? data.status : 'unpaid',

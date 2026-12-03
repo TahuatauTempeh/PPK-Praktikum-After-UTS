@@ -30,6 +30,7 @@ export function ConfirmModal({
   onCancel,
 }: ConfirmModalProps) {
   const theme = useTheme();
+  // Pilih token warna latar & teks tombol konfirmasi sesuai tingkat aksi (danger/success/primary)
   const confirmBackground =
     confirmColor === 'danger'
       ? theme.colors.errorFill
