@@ -37,38 +37,22 @@ jobs:
 
       - name: Generate Expo router types
         run: |
-          # Start Metro to generate router types
-          npx expo start --web > /tmp/expo.log 2>&1 &
-          EXPO_PID=$!
-          # Give Metro time to fully start and scan all routes before we even check
-          echo "Waiting for Metro to fully start and scan routes..."
-          sleep 30
-          # Now check for complete types
-          for i in {1..30}; do
-            if [ -f .expo/types/router.d.ts ]; then
-              # Check if akun route is in types
-              if grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
-                echo "Router types complete with /(aslab)/akun at iteration $i"
-                break
-              fi
-              echo "Router types file exists but incomplete (iteration $i)"
-            fi
-            sleep 3
-          done
-          kill $EXPO_PID 2>/dev/null || true
+          # Use expo export to generate router types reliably
+          npx expo export -p web > /tmp/expo-export.log 2>&1
           # Verify types were generated and contain required route
           if [ ! -f .expo/types/router.d.ts ]; then
             echo "ERROR: Router types not generated"
-            cat /tmp/expo.log
+            cat /tmp/expo-export.log
             exit 1
           fi
           if ! grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
             echo "ERROR: /(aslab)/akun route not found in generated types"
-            cat /tmp/expo.log
+            cat /tmp/expo-export.log
             echo "--- Generated router.d.ts ---"
             cat .expo/types/router.d.ts
             exit 1
           fi
+          echo "Router types generated successfully with /(aslab)/akun"
 
       - name: Lint
         run: npm run lint
