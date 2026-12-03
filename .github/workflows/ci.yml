@@ -37,17 +37,23 @@ jobs:
 
       - name: Generate Expo router types
         run: |
-          # Start Metro briefly to generate router types
-          npx expo start --web > /tmp/expo.log 2>&1 &
+          # Start Metro to generate router types (timeout after 90s)
+          timeout 90 npx expo start --web > /tmp/expo.log 2>&1 &
           EXPO_PID=$!
-          for i in {1..30}; do
+          for i in {1..45}; do
             if [ -f .expo/types/router.d.ts ]; then
-              echo "Router types generated"
+              echo "Router types generated at iteration $i"
               break
             fi
             sleep 2
           done
           kill $EXPO_PID 2>/dev/null || true
+          # Verify types were generated
+          if [ ! -f .expo/types/router.d.ts ]; then
+            echo "ERROR: Router types not generated"
+            cat /tmp/expo.log
+            exit 1
+          fi
 
       - name: Lint
         run: npm run lint
