@@ -1,6 +1,12 @@
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
 
-import { filterCoursesForAslab, toCourse } from './course-helpers';
+import {
+    filterCoursesForAslab,
+    getCourseFieldErrors,
+    normalizeAslabIds,
+    toCourse,
+    validateCourseInput,
+} from './course-helpers';
 import type { Course } from '@/types';
 
 function snapshot(id: string, data: Record<string, unknown> | null): DocumentSnapshot<DocumentData> {
@@ -67,5 +73,36 @@ describe('filterCoursesForAslab', () => {
 
     it('tanpa profil tidak ada hasil', () => {
         expect(filterCoursesForAslab(all, null)).toEqual([]);
+    });
+});
+
+describe('normalizeAslabIds & validateCourseInput', () => {
+    it('menghapus duplikat, spasi kosong, dan nilai bukan string pada aslabIds', () => {
+        expect(normalizeAslabIds([' u1 ', '', 'u2', 'u1', 42, null])).toEqual(['u1', 'u2']);
+        expect(normalizeAslabIds(null)).toEqual([]);
+    });
+
+    it('mengembalikan error per field untuk input tidak valid', () => {
+        expect(getCourseFieldErrors({ code: '  ', name: '', semester: ' ' })).toEqual({
+            code: 'Kode mata kuliah wajib diisi.',
+            name: 'Nama mata kuliah wajib diisi.',
+            semester: 'Semester wajib diisi.',
+        });
+    });
+
+    it('membersihkan input yang valid', () => {
+        expect(
+            validateCourseInput({
+                code: ' IF201 ',
+                name: ' Basis Data ',
+                semester: ' 2026/2027-Ganjil ',
+                aslabIds: ['aslab-1', 'aslab-1', 'aslab-2'],
+            })
+        ).toEqual({
+            code: 'IF201',
+            name: 'Basis Data',
+            semester: '2026/2027-Ganjil',
+            aslabIds: ['aslab-1', 'aslab-2'],
+        });
     });
 });

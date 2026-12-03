@@ -354,6 +354,23 @@ export interface Course {
   updatedAt: TimestampValue;
 }
 
+/** Input untuk membuat mata kuliah baru */
+export interface CreateCourseInput {
+  code: string;
+  name: string;
+  semester: string;
+  aslabIds?: string[];
+}
+
+/** Input untuk memperbarui mata kuliah */
+export interface UpdateCourseInput {
+  code?: string;
+  name?: string;
+  semester?: string;
+  aslabIds?: string[];
+  isActive?: boolean;
+}
+
 export type LabMemberRole = 'praktikan' | 'asprak' | 'aslab';
 
 /** Dokumen `labMemberships/{laboratoryId}_{userId}` */
