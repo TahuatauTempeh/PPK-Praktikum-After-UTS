@@ -61,7 +61,7 @@ kebenaran; perubahan copy yang disengaja harus dicatat di bagian 12.
 | `/asisten/sesi/[id]` | `src/app/asisten/sesi/[id].tsx` | Kelola sesi |
 | `/(praktikan)` | `src/app/(praktikan)/index.tsx` | Jadwal Praktikan |
 | `/(praktikan)/riwayat` | `src/app/(praktikan)/riwayat.tsx` | Riwayat Praktikan |
-| `/(praktikan)/profil` | `src/app/(praktikan)/profil.tsx` | Profil Praktikan |
+| `/profil` | `src/app/profil.tsx` | Profil Praktikan (dibuka dari avatar di bar atas, bukan tab) |
 | `/praktikan/sesi/[id]` | `src/app/praktikan/sesi/[id].tsx` | Detail sesi Praktikan |
 
 Guard rute berada di `src/app/_layout.tsx` memakai `Stack.Protected`:
@@ -408,8 +408,16 @@ Latar:
   dengan tab bar kustom; urutan layar: `index`, `jadwal`, `rekap`, `admin`,
   `profil`. `backBehavior="history"` mempertahankan perilaku tombol back.
 - Isi tab: Asisten, Admin (hanya untuk admin), dan Profil.
-- Tab Asisten adalah hub berisi agenda hari aktif serta menu Jadwal dan Rekap
-  pada grid tiga kolom.
+- Tab Asisten adalah hub berisi agenda hari aktif dan menu pada grid tiga kolom.
+- Puncak hub memakai `BarAtas` bersama (`src/screens/shared/components/bar-atas.tsx`):
+  logo Chrona, chip peran (`labelPeran`: Admin, Aslab, atau Asprak), dan avatar huruf
+  depan yang berpindah ke tab Profil (`profilHref="/asisten/profil"`).
+- Menu dikelompokkan di `home-menu.ts` (`group`) dengan judul eyebrow per kelompok:
+  PRAKTIKUM (Sesi Saya*, Jadwal, Rekap, Peta), TINJAU (Izin, Kesan Pesan), dan
+  KELOLA DATA (Atur Sesi, Kelas, Peserta, Lab*). Tile bertanda * mengikuti peran;
+  kelompok tanpa tile tidak ditampilkan. Urutan array menentukan urutan tile.
+- Penanda E2E bahwa hub sudah termuat: web menunggu "KELOLA DATA" (unik untuk hub);
+  Maestro menunggu "PRAKTIKUM" karena "KELOLA DATA" berada di bawah lipatan layar HP.
 - Header hub hanya satu baris sapaan `Selamat <waktu>, <nama depan>`;
   judul "Asisten" dan tanggal tidak ditampilkan.
 - `AssistantTopBar` di Jadwal dan Rekap memakai panah putih tanpa kotak kaca,
@@ -461,7 +469,22 @@ Latar:
 
 ### 7.2 Praktikan
 
-- Tab bawah: Jadwal, Riwayat, Profil.
+- Tab bawah: Jadwal, Riwayat, Izin, Peta, Tagihan. Lima tab adalah batas atas;
+  fitur baru masuk ke layar yang ada, bukan menambah tab.
+- Layar tab yang memakai `Hero` (Jadwal, Riwayat, Izin, Tagihan) diawali `BarAtas`:
+  logo `assets/brand/chrona-logo-dark.svg` setinggi 36 px di kiri
+  (`accessibilityLabel` "Chrona"), chip peran dan avatar huruf depan nama di kanan.
+  Varian dark (tinta terang) dipakai di kedua tema karena puncak halaman selalu biru
+  tua; varian terang bertinta `#192138` akan hilang di sana. Avatar (`accessibilityLabel` "Buka profil") membuka
+  Profil sebagai layar tumpuk `/profil` dengan tombol kembali yang sama dengan detail
+  sesi. `Hero` memasang `BarAtas` hanya bila ada bottom bar (`useTabBarInset() > 0`),
+  jadi layar tumpuk seperti Riwayat Pembayaran tidak mendapat header ganda.
+- Avatar sengaja di luar kartu Hero. Versi di dalam kartu menumpuk dengan judul dan
+  watermark sehingga terlihat seperti tampilan rusak.
+- Kontras `BarAtas` diukur dari piksel di emulator, karena pojok kanan atas latar
+  gradien terang: latar di belakang tulisan logo ≥ 4,6:1 terhadap putih, chip
+  memakai `glassHero` (≥ 7,8:1; `heroLine` hanya ~2:1), huruf avatar `primaryFill`
+  di atas `onHero` (7,8:1 terang, 4,9:1 gelap; `primary` gelap hanya 2,1:1).
 - `NavigasiPraktikan` memakai indikator aktif dan metrik tab yang sama:
   tinggi 60, padding item 10, ikon 18, label 11/16. Indikator juga berada di
   dalam wrapper baris tab dan mengisi tingginya, bukan dihitung dari border bar.
@@ -764,6 +787,10 @@ Repo tidak punya test suite otomatis.
 | 15 Nov 2026 | Bottom bar: `blurMethod`/`blurTarget` Android dipasang setelah target siap agar tidak ada warning fallback |
 | 1 Des 2026 | `StatusBadge` bersama dipulihkan untuk Dashboard Aslab dan status notifikasi; teks tone primary memakai `primary` (sebelumnya `onPrimarySoft` di atas `primarySoft`, kontras buruk di mode terang). `ErrorState`, `LoadingState`, `ConfirmModal`, dan `Toast` memakai token tipografi/radius dan Inter; backdrop `ConfirmModal` memakai `scrim` |
 | 1 Des 2026 | Token `inputBorder` menggantikan garis tegas hardcoded di form izin, kesan pesan, dan review izin; ikon/judul hero Praktikan memakai `onHero`; error Dashboard Aslab punya tombol Coba lagi |
+| 3 Des 2026 | Tab bar Praktikan dari 6 menjadi 5 tab: Profil keluar dari tab dan dibuka lewat avatar huruf depan di `BarAtas` baru di atas `Hero` (rute tumpuk `/profil` dengan tombol kembali) |
+| 3 Des 2026 | Hub Asisten: `BarAtas` (logo Chrona, chip peran, avatar ke tab Profil) dipindah ke komponen bersama; menu dibagi kelompok PRAKTIKUM, TINJAU, dan KELOLA DATA menggantikan satu grid MENU |
+| 3 Des 2026 | Dashboard Aslab memakai `BarAtas` yang sama (logo Chrona, chip Aslab/Admin, avatar ke tab Akun `/(aslab)/akun`) di atas sapaan |
+| 3 Des 2026 | Peta Aslab (`/(aslab)/peta-lab`) mengelola lab: tombol Tambah (`primaryFill`) di header membuka `/aslab/lab/baru`, tombol "Ubah lab" di kartu detail lab membuka `/aslab/lab/[id]`. Diaktifkan lewat prop `kelolaLab` di `PetaScreen`, jadi Peta praktikan dan asisten tidak berubah. Lab dinonaktifkan dari form, tidak dihapus |
 
 Perbaikan kontras 14 November 2026:
 

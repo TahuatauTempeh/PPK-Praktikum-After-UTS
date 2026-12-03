@@ -116,6 +116,7 @@ function RootNavigator() {
                 <Stack.Screen name="praktikan/tagihan/[id]" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="praktikan/pembayaran/snap" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="praktikan/riwayat-pembayaran" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="profil" options={{ animation: 'slide_from_right' }} />
             </Stack.Protected>
 
             <Stack.Protected

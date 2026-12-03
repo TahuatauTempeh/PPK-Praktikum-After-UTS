@@ -33,7 +33,7 @@ test('[UAT-REG-01] login, logout, dan guard peran', { tag: '@uat' }, async ({ pa
   await waitForAsistenHome(page);
 
   await page.goto('/praktikan/presensi/e2e-session-open');
-  await expect(page.getByText('MENU', { exact: true })).toBeVisible();
+  await expect(page.getByText('KELOLA DATA', { exact: true })).toBeVisible();
 });
 
 test('[extra] registrasi praktikan baru', { tag: '@uat' }, async ({ page }) => {

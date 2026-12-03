@@ -1,7 +1,8 @@
 /**
  * lab-activity-card.tsx: kartu/panel detail laboratorium yang menampilkan
  * identitas lab, radius, serta praktikum "Sekarang" dan "Berikutnya"
- * dengan label status berbasis teks.
+ * dengan label status berbasis teks. `onUbah` (hanya diisi Peta Aslab) menambah tombol
+ * "Ubah lab" yang membuka form lab.
  */
 
 import React from 'react';
@@ -15,6 +16,7 @@ import type { LaboratoryMapItem, MapSessionSummary } from '../selectors';
 interface LabActivityCardProps {
   item: LaboratoryMapItem;
   onClose?: () => void;
+  onUbah?: () => void;
 }
 
 function SessionSlot({
@@ -52,7 +54,7 @@ function SessionSlot({
   );
 }
 
-export function LabActivityCard({ item, onClose }: LabActivityCardProps) {
+export function LabActivityCard({ item, onClose, onUbah }: LabActivityCardProps) {
   const styles = useThemedStyles(createStyles);
   const { lab, locationLabel, radiusLabel, current, next, hasAnyActivity } = item;
 
@@ -105,6 +107,18 @@ export function LabActivityCard({ item, onClose }: LabActivityCardProps) {
           />
         </View>
       )}
+
+      {onUbah ? (
+        <Pressable
+          onPress={onUbah}
+          accessibilityRole="button"
+          accessibilityLabel={`Ubah ${lab.name}`}
+          accessibilityHint="Membuka form untuk mengubah atau menonaktifkan laboratorium"
+          style={({ pressed }) => [styles.ubahButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.ubahButtonText}>Ubah lab</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -174,6 +188,18 @@ const createStyles = (theme: Theme) =>
     },
     pressed: {
       opacity: 0.78,
+    },
+    ubahButton: {
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.radius.button,
+      backgroundColor: theme.colors.primaryFill,
+      paddingHorizontal: theme.spacing.base,
+    },
+    ubahButtonText: {
+      ...theme.typography.label,
+      color: theme.colors.onPrimary,
     },
     noActivityBox: {
       backgroundColor: theme.colors.panel,

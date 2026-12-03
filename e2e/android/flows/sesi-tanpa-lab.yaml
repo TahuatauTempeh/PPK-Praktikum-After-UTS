@@ -13,7 +13,7 @@ tags:
 - runFlow:
     file: ../subflows/login.yaml
 - extendedWaitUntil:
-    visible: "MENU"
+    visible: "PRAKTIKUM"
     timeout: 20000
 - openLink:
     link: "presensipraktikum://asisten/sesi/${SESSION_ID}"

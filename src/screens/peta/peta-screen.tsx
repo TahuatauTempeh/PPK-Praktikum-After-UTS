@@ -2,6 +2,8 @@
  * peta-screen.tsx: layar utama Peta Laboratorium untuk Praktikan dan Asisten.
  * Menggabungkan data realtime lab/sesi/kelas, status izin & posisi perangkat,
  * mode peta native, serta mode daftar yang aksesibel dan fallback web.
+ * `kelolaLab` (hanya diisi Peta Aslab) menambah tombol Tambah di header dan
+ * "Ubah lab" di kartu detail; keduanya membuka form lab Aslab yang sudah ada.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -19,12 +21,18 @@ import { PlatformMapView } from './components/map-view';
 import { useMapData } from './use-map-data';
 import { useMapLocation } from './use-map-location';
 
+export interface KelolaLabPeta {
+  onTambah: () => void;
+  onUbah: (labId: string) => void;
+}
+
 export interface PetaScreenProps {
   showBackButton?: boolean;
   onBack?: () => void;
+  kelolaLab?: KelolaLabPeta;
 }
 
-export function PetaScreen({ showBackButton = false, onBack }: PetaScreenProps) {
+export function PetaScreen({ showBackButton = false, onBack, kelolaLab }: PetaScreenProps) {
   const styles = useThemedStyles(createStyles);
   const tabBarInset = useTabBarInset();
   const insets = useSafeAreaInsets();
@@ -157,6 +165,17 @@ export function PetaScreen({ showBackButton = false, onBack }: PetaScreenProps) 
           </View>
         </View>
 
+        {kelolaLab && !loading ? (
+          <Pressable
+            onPress={kelolaLab.onTambah}
+            accessibilityRole="button"
+            accessibilityLabel="Tambah laboratorium"
+            style={({ pressed }) => [styles.tambahButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.tambahButtonText}>Tambah</Text>
+          </Pressable>
+        ) : null}
+
         {!loading && !error && items.length > 0 ? (
           <Pressable
             onPress={() => {
@@ -203,6 +222,7 @@ export function PetaScreen({ showBackButton = false, onBack }: PetaScreenProps) 
             onSelectLab={setSelectedLabId}
             bottomInset={bottomInset}
             headerSlot={topBanner}
+            onUbahLab={kelolaLab?.onUbah}
             onFocusOnMap={
               !mapLoadFailed
                 ? (labId) => {
@@ -221,6 +241,7 @@ export function PetaScreen({ showBackButton = false, onBack }: PetaScreenProps) 
             bottomInset={bottomInset}
             banner={topBanner}
             onMapError={() => setMapLoadFailed(true)}
+            onUbahLab={kelolaLab?.onUbah}
             onCenterRequest={() => {
               if (location.permissionStatus === 'denied') {
                 void location.requestPermission();
@@ -290,6 +311,20 @@ const createStyles = (theme: Theme) =>
     subtitle: {
       ...theme.typography.caption,
       color: theme.colors.textSecondary,
+    },
+    tambahButton: {
+      minHeight: 44,
+      minWidth: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing.base,
+      borderRadius: theme.radius.button,
+      backgroundColor: theme.colors.primaryFill,
+    },
+    tambahButtonText: {
+      ...theme.typography.caption,
+      fontFamily: theme.fonts.semibold,
+      color: theme.colors.onPrimary,
     },
     modeButton: {
       minHeight: 44,

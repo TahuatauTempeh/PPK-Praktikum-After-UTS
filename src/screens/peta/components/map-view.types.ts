@@ -16,4 +16,6 @@ export interface MapViewProps {
   banner?: React.ReactNode;
   onMapError?: () => void;
   onCenterRequest?: () => void;
+  /** Hanya Peta Aslab: membuka form ubah lab dari kartu detail lab terpilih. */
+  onUbahLab?: (labId: string) => void;
 }

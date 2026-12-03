@@ -1,6 +1,6 @@
 /**
  * Praktikan Tab Layout — Navigasi tab untuk sisi praktikan.
- * Tab: Jadwal, Riwayat, Izin, Peta, Profil
+ * Tab: Jadwal, Riwayat, Izin, Peta, Tagihan. Profil dibuka dari tombol avatar di Hero (rute /profil).
  */
 
 import { Tabs } from 'expo-router';
@@ -73,14 +73,6 @@ export default function PraktikanLayout() {
               title: 'Tagihan',
               headerShown: false,
               tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>💳</Text>,
-            }}
-          />
-          <Tabs.Screen
-            name="profil"
-            options={{
-              title: 'Profil',
-              headerShown: false,
-              tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>👤</Text>,
             }}
           />
         </Tabs>

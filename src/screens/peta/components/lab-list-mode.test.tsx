@@ -122,4 +122,17 @@ describe('LabListMode', () => {
     await fireEvent.press(getByLabelText('Tutup detail laboratorium'));
     expect(onSelectLab).toHaveBeenCalledWith(null);
   });
+
+  it('menampilkan tombol Ubah lab di kartu terbuka hanya bila onUbahLab diisi (Peta Aslab)', async () => {
+    const onUbahLab = jest.fn();
+    const { getByLabelText, rerender, queryByText } = await render(
+      <LabListMode items={[labAItem]} selectedLabId="lab-a" onSelectLab={jest.fn()} onUbahLab={onUbahLab} />
+    );
+
+    await fireEvent.press(getByLabelText(`Ubah ${labAItem.lab.name}`));
+    expect(onUbahLab).toHaveBeenCalledWith('lab-a');
+
+    await rerender(<LabListMode items={[labAItem]} selectedLabId="lab-a" onSelectLab={jest.fn()} />);
+    expect(queryByText('Ubah lab')).toBeNull();
+  });
 });

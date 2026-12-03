@@ -196,6 +196,66 @@ describe('PetaScreen', () => {
     expect(getByTestId('native-map')).toBeTruthy();
   });
 
+  it('tanpa kelolaLab (praktikan, asisten) tidak ada tombol Tambah maupun Ubah lab', async () => {
+    mockUseMapData.mockReturnValue({
+      items: [sampleItem],
+      activeLabs: [sampleItem.lab],
+      loading: false,
+      error: null,
+      retry: jest.fn(),
+    });
+
+    const { queryByLabelText, queryByText } = await render(<PetaScreen />);
+    await act(async () => {
+      lastWebViewOnMessage?.({
+        nativeEvent: { data: JSON.stringify({ type: 'selectLab', labId: 'lab-a' }) },
+      });
+    });
+
+    expect(queryByLabelText('Tambah laboratorium')).toBeNull();
+    expect(queryByText('Ubah lab')).toBeNull();
+  });
+
+  it('Peta Aslab: Tambah membuka form baru dan Ubah lab di kartu marker membawa id lab', async () => {
+    mockUseMapData.mockReturnValue({
+      items: [sampleItem],
+      activeLabs: [sampleItem.lab],
+      loading: false,
+      error: null,
+      retry: jest.fn(),
+    });
+    const kelolaLab = { onTambah: jest.fn(), onUbah: jest.fn() };
+
+    const { getByLabelText } = await render(<PetaScreen kelolaLab={kelolaLab} />);
+
+    await fireEvent.press(getByLabelText('Tambah laboratorium'));
+    expect(kelolaLab.onTambah).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      lastWebViewOnMessage?.({
+        nativeEvent: { data: JSON.stringify({ type: 'selectLab', labId: 'lab-a' }) },
+      });
+    });
+    await fireEvent.press(getByLabelText(`Ubah ${sampleItem.lab.name}`));
+    expect(kelolaLab.onUbah).toHaveBeenCalledWith('lab-a');
+  });
+
+  it('Peta Aslab tanpa lab aktif tetap menampilkan tombol Tambah', async () => {
+    mockUseMapData.mockReturnValue({
+      items: [],
+      activeLabs: [],
+      loading: false,
+      error: null,
+      retry: jest.fn(),
+    });
+    const kelolaLab = { onTambah: jest.fn(), onUbah: jest.fn() };
+
+    const { getByLabelText } = await render(<PetaScreen kelolaLab={kelolaLab} />);
+
+    await fireEvent.press(getByLabelText('Tambah laboratorium'));
+    expect(kelolaLab.onTambah).toHaveBeenCalledTimes(1);
+  });
+
   it('memakai mode daftar sebagai default di web', async () => {
     const originalOS = Platform.OS;
     Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
