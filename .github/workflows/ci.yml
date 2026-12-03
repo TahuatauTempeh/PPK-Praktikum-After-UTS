@@ -36,7 +36,18 @@ jobs:
         run: npm ci
 
       - name: Generate Expo router types
-        run: npx expo export -p web
+        run: |
+          # Start Metro briefly to generate router types
+          npx expo start --web > /tmp/expo.log 2>&1 &
+          EXPO_PID=$!
+          for i in {1..30}; do
+            if [ -f .expo/types/router.d.ts ]; then
+              echo "Router types generated"
+              break
+            fi
+            sleep 2
+          done
+          kill $EXPO_PID 2>/dev/null || true
 
       - name: Lint
         run: npm run lint
