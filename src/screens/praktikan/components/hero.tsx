@@ -8,7 +8,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTabBarInset } from '@/context/tab-bar-inset';
-import { BarAtas } from '@/screens/praktikan/components/bar-atas';
+import { BarAtas } from '@/screens/shared/components/bar-atas';
 import { Ikon, IkonNama } from '@/screens/praktikan/components/ikon';
 import { typography, useTheme } from '@/theme';
 import { HeroCard } from '@/screens/shared/components/hero-card';

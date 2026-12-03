@@ -408,8 +408,16 @@ Latar:
   dengan tab bar kustom; urutan layar: `index`, `jadwal`, `rekap`, `admin`,
   `profil`. `backBehavior="history"` mempertahankan perilaku tombol back.
 - Isi tab: Asisten, Admin (hanya untuk admin), dan Profil.
-- Tab Asisten adalah hub berisi agenda hari aktif serta menu Jadwal dan Rekap
-  pada grid tiga kolom.
+- Tab Asisten adalah hub berisi agenda hari aktif dan menu pada grid tiga kolom.
+- Puncak hub memakai `BarAtas` bersama (`src/screens/shared/components/bar-atas.tsx`):
+  logo Chrona, chip peran (`labelPeran`: Admin, Aslab, atau Asprak), dan avatar huruf
+  depan yang berpindah ke tab Profil (`profilHref="/asisten/profil"`).
+- Menu dikelompokkan di `home-menu.ts` (`group`) dengan judul eyebrow per kelompok:
+  PRAKTIKUM (Sesi Saya*, Jadwal, Rekap, Peta), TINJAU (Izin, Kesan Pesan), dan
+  KELOLA DATA (Atur Sesi, Kelas, Peserta, Lab*). Tile bertanda * mengikuti peran;
+  kelompok tanpa tile tidak ditampilkan. Urutan array menentukan urutan tile.
+- Penanda E2E bahwa hub sudah termuat: web menunggu "KELOLA DATA" (unik untuk hub);
+  Maestro menunggu "PRAKTIKUM" karena "KELOLA DATA" berada di bawah lipatan layar HP.
 - Header hub hanya satu baris sapaan `Selamat <waktu>, <nama depan>`;
   judul "Asisten" dan tanggal tidak ditampilkan.
 - `AssistantTopBar` di Jadwal dan Rekap memakai panah putih tanpa kotak kaca,
@@ -780,6 +788,7 @@ Repo tidak punya test suite otomatis.
 | 1 Des 2026 | `StatusBadge` bersama dipulihkan untuk Dashboard Aslab dan status notifikasi; teks tone primary memakai `primary` (sebelumnya `onPrimarySoft` di atas `primarySoft`, kontras buruk di mode terang). `ErrorState`, `LoadingState`, `ConfirmModal`, dan `Toast` memakai token tipografi/radius dan Inter; backdrop `ConfirmModal` memakai `scrim` |
 | 1 Des 2026 | Token `inputBorder` menggantikan garis tegas hardcoded di form izin, kesan pesan, dan review izin; ikon/judul hero Praktikan memakai `onHero`; error Dashboard Aslab punya tombol Coba lagi |
 | 3 Des 2026 | Tab bar Praktikan dari 6 menjadi 5 tab: Profil keluar dari tab dan dibuka lewat avatar huruf depan di `BarAtas` baru di atas `Hero` (rute tumpuk `/profil` dengan tombol kembali) |
+| 3 Des 2026 | Hub Asisten: `BarAtas` (logo Chrona, chip peran, avatar ke tab Profil) dipindah ke komponen bersama; menu dibagi kelompok PRAKTIKUM, TINJAU, dan KELOLA DATA menggantikan satu grid MENU |
 
 Perbaikan kontras 14 November 2026:
 

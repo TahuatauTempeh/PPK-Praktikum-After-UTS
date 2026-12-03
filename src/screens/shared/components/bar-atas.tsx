@@ -1,16 +1,17 @@
 /**
- * BarAtas: baris paling atas halaman tab praktikan. Logo Chrona di kiri, chip peran dan
- * avatar huruf depan di kanan. Avatar membuka Profil, karena Profil tidak lagi menjadi tab.
- * Sengaja berdiri sendiri di atas Hero (bukan di dalam kartunya) supaya tidak menumpuk
- * dengan judul dan watermark.
+ * BarAtas: baris paling atas halaman utama. Logo Chrona di kiri, chip peran dan avatar huruf
+ * depan di kanan; avatar membuka Profil. Dipakai praktikan (lewat Hero di layar tab) dan
+ * Beranda asisten. Sengaja berdiri sendiri di atas kartu hero supaya tidak menumpuk dengan
+ * judul dan watermark.
  */
 
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/context/auth-context';
+import type { UserProfile } from '@/types';
 import { fonts, typography, useTheme } from '@/theme';
 
 const LOGO = require('@/assets/brand/chrona-logo-dark.svg');
@@ -23,9 +24,20 @@ function hurufDepan(nama: string | undefined): string {
   return huruf ? huruf.toLocaleUpperCase('id-ID') : '?';
 }
 
-export function BarAtas() {
+/** Admin bukan peran terpisah; chip menampilkan status admin, sama dengan badge di Profil. */
+export function labelPeran(profile: Pick<UserProfile, 'role' | 'isAdmin'> | null | undefined): string {
+  if (!profile) return '';
+  if (profile.isAdmin || profile.role === 'admin') return 'Admin';
+  if (profile.role === 'praktikan') return 'Praktikan';
+  if (profile.role === 'aslab') return 'Aslab';
+  return 'Asprak';
+}
+
+/** `profilHref`: praktikan membuka layar tumpuk /profil, asisten berpindah ke tab Profil. */
+export function BarAtas({ profilHref = '/profil' }: { profilHref?: Href }) {
   const theme = useTheme();
   const { profile } = useAuth();
+  const peran = labelPeran(profile);
 
   return (
     <View style={styles.bar}>
@@ -41,11 +53,13 @@ export function BarAtas() {
         />
       </View>
       {/* Chip memakai kaca hero yang gelap: pojok kanan atas latar terlalu terang untuk teks putih. */}
-      <View style={[styles.chip, { backgroundColor: theme.colors.glassHero }]}>
-        <Text style={[typography.caption, styles.chipTeks, { color: theme.colors.onHero }]}>Praktikan</Text>
-      </View>
+      {peran ? (
+        <View style={[styles.chip, { backgroundColor: theme.colors.glassHero }]}>
+          <Text style={[typography.caption, styles.chipTeks, { color: theme.colors.onHero }]}>{peran}</Text>
+        </View>
+      ) : null}
       <Pressable
-        onPress={() => router.push('/profil')}
+        onPress={() => router.navigate(profilHref)}
         accessibilityRole="button"
         accessibilityLabel="Buka profil"
         hitSlop={4}

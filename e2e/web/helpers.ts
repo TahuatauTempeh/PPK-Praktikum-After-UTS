@@ -165,7 +165,7 @@ export async function waitForPraktikanHome(page: Page): Promise<void> {
 }
 
 export async function waitForAsistenHome(page: Page): Promise<void> {
-  await expect(page.getByText('MENU', { exact: true })).toBeVisible();
+  await expect(page.getByText('KELOLA DATA', { exact: true })).toBeVisible();
 }
 
 export async function openPresensi(page: Page, sessionId: string): Promise<void> {
