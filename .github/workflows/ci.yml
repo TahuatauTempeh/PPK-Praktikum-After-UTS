@@ -36,7 +36,7 @@ jobs:
         run: npm ci
 
       - name: Generate Expo router types
-        run: npx expo export -p web --no-dev --minify
+        run: npx expo export -p web
 
       - name: Lint
         run: npm run lint
