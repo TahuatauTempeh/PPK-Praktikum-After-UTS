@@ -36,24 +36,11 @@ jobs:
         run: npm ci
 
       - name: Generate Expo router types
+        env:
+          EXPO_NO_TELEMETRY: '1'
         run: |
-          # Start Metro to generate router types (timeout after 90s)
-          timeout 90 npx expo start --web > /tmp/expo.log 2>&1 &
-          EXPO_PID=$!
-          for i in {1..45}; do
-            if [ -f .expo/types/router.d.ts ]; then
-              echo "Router types generated at iteration $i"
-              break
-            fi
-            sleep 2
-          done
-          kill $EXPO_PID 2>/dev/null || true
-          # Verify types were generated
-          if [ ! -f .expo/types/router.d.ts ]; then
-            echo "ERROR: Router types not generated"
-            cat /tmp/expo.log
-            exit 1
-          fi
+          npx expo customize tsconfig.json
+          test -f .expo/types/router.d.ts
 
       - name: Lint
         run: npm run lint
@@ -298,7 +285,10 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -no-snapshot -camera-back none
-          script: npm run test:android
+          script: |
+            adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure anr_show_background 0 || true
+            npm run test:android
 
       - name: Upload Android E2E artifacts
         if: always()

@@ -1,5 +1,12 @@
 appId: com.ppk.presensipraktikum
 ---
+- runFlow:
+    when:
+      visible:
+        id: ".*aerr_close"
+    commands:
+      - tapOn:
+          id: ".*aerr_close"
 - extendedWaitUntil:
     visible: { id: "login-submit" }
     timeout: 30000

@@ -51,6 +51,7 @@ ORIG_WINDOW_ANIMATION_SCALE="$("${ADB[@]}" shell settings get global window_anim
 ORIG_TRANSITION_ANIMATION_SCALE="$("${ADB[@]}" shell settings get global transition_animation_scale 2>/dev/null | tr -d '\r')"
 ORIG_ANIMATOR_DURATION_SCALE="$("${ADB[@]}" shell settings get global animator_duration_scale 2>/dev/null | tr -d '\r')"
 ORIG_HIDE_ERROR_DIALOGS="$("${ADB[@]}" shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r')"
+ORIG_ANR_SHOW_BACKGROUND="$("${ADB[@]}" shell settings get secure anr_show_background 2>/dev/null | tr -d '\r')"
 ORIG_AUTOFILL_SERVICE="$("${ADB[@]}" shell settings get secure autofill_service 2>/dev/null | tr -d '\r')"
 ORIG_STAY_ON="$("${ADB[@]}" shell settings get global stay_on_while_plugged_in 2>/dev/null | tr -d '\r')"
 
@@ -59,10 +60,40 @@ ORIG_STAY_ON="$("${ADB[@]}" shell settings get global stay_on_while_plugged_in 2
 "${ADB[@]}" shell settings put global animator_duration_scale 0
 # Emulator CI yang lambat memunculkan dialog ANR Pixel Launcher di depan app.
 "${ADB[@]}" shell settings put global hide_error_dialogs 1
+"${ADB[@]}" shell settings put secure anr_show_background 0
 # Google Password Manager menutupi UI setelah login dan membuat flow flaky.
 "${ADB[@]}" shell settings put secure autofill_service null
 "${ADB[@]}" shell svc power stayon true
 "${ADB[@]}" shell input keyevent 82 || true
+
+# Tutup dialog ANR yang sudah terlanjur muncul saat boot sebelum test dimulai.
+dismiss_anr_dialog() {
+  local xml coords tap_x tap_y
+  for _ in 1 2 3; do
+    "${ADB[@]}" shell uiautomator dump /data/local/tmp/ui-check.xml >/dev/null 2>&1 || return 0
+    xml="$("${ADB[@]}" shell cat /data/local/tmp/ui-check.xml 2>/dev/null || true)"
+    "${ADB[@]}" shell rm -f /data/local/tmp/ui-check.xml >/dev/null 2>&1 || true
+    coords="$(node -e '
+      const xml = process.argv[1] || "";
+      const m = xml.match(/resource-id="android:id\/aerr_close"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+        || xml.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*resource-id="android:id\/aerr_close"/);
+      if (m) {
+        const x = Math.round((Number(m[1]) + Number(m[3])) / 2);
+        const y = Math.round((Number(m[2]) + Number(m[4])) / 2);
+        process.stdout.write(`${x} ${y}`);
+      }
+    ' "$xml" 2>/dev/null || true)"
+    if [[ -n "$coords" ]]; then
+      read -r tap_x tap_y <<< "$coords"
+      "${ADB[@]}" shell input tap "$tap_x" "$tap_y" >/dev/null 2>&1 || true
+      sleep 1
+    else
+      break
+    fi
+  done
+}
+
+dismiss_anr_dialog
 
 "${ADB[@]}" install -r "$APK" >/dev/null
 mkdir -p "$ARTIFACTS"
@@ -99,6 +130,11 @@ restore_device() {
     "${ADB[@]}" shell settings put global animator_duration_scale "$ORIG_ANIMATOR_DURATION_SCALE" >/dev/null 2>&1 || true
   [[ -n "$ORIG_HIDE_ERROR_DIALOGS" ]] && \
     "${ADB[@]}" shell settings put global hide_error_dialogs "$ORIG_HIDE_ERROR_DIALOGS" >/dev/null 2>&1 || true
+  if [[ -z "$ORIG_ANR_SHOW_BACKGROUND" || "$ORIG_ANR_SHOW_BACKGROUND" == "null" ]]; then
+    "${ADB[@]}" shell settings delete secure anr_show_background >/dev/null 2>&1 || true
+  else
+    "${ADB[@]}" shell settings put secure anr_show_background "$ORIG_ANR_SHOW_BACKGROUND" >/dev/null 2>&1 || true
+  fi
   if [[ -z "$ORIG_AUTOFILL_SERVICE" || "$ORIG_AUTOFILL_SERVICE" == "null" ]]; then
     "${ADB[@]}" shell settings delete secure autofill_service >/dev/null 2>&1 || true
   else
@@ -180,6 +216,7 @@ run_flow() {
   [[ -n "$session_id" ]] || fail "Session ID untuk flow $name tidak ada di run.json."
 
   printf '\n== %s ==\n' "$name"
+  dismiss_anr_dialog
   prepare_flow "$name"
   if [[ "$geo" == "fix" ]]; then
     start_geo "$lon" "$lat"
