@@ -285,7 +285,10 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -no-snapshot -camera-back none
-          script: npm run test:android
+          script: |
+            adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure anr_show_background 0 || true
+            npm run test:android
 
       - name: Upload Android E2E artifacts
         if: always()
