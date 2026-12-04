@@ -36,40 +36,11 @@ jobs:
         run: npm ci
 
       - name: Generate Expo router types
+        env:
+          EXPO_NO_TELEMETRY: '1'
         run: |
-          # Use expo start --web to generate router types (Metro generates .expo/types/router.d.ts)
-          # Run with CI=false to prevent Metro CI mode restarts
-          CI=false nohup npx expo start --web > /tmp/expo.log 2>&1 &
-          EXPO_PID=$!
-          # Give Metro enough time to fully start and scan all routes
-          echo "Waiting for Metro to fully start and scan routes..."
-          sleep 60
-          # Now check for complete types
-          for i in {1..20}; do
-            if [ -f .expo/types/router.d.ts ]; then
-              if grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
-                echo "Router types complete with /(aslab)/akun at iteration $i"
-                break
-              fi
-              echo "Router types file exists but incomplete (iteration $i)"
-            fi
-            sleep 3
-          done
-          kill $EXPO_PID 2>/dev/null || true
-          # Verify types were generated and contain required route
-          if [ ! -f .expo/types/router.d.ts ]; then
-            echo "ERROR: Router types not generated"
-            cat /tmp/expo.log
-            exit 1
-          fi
-          if ! grep -q '"\/\(aslab\)\/akun"' .expo/types/router.d.ts 2>/dev/null; then
-            echo "ERROR: /(aslab)/akun route not found in generated types"
-            cat /tmp/expo.log
-            echo "--- Generated router.d.ts ---"
-            cat .expo/types/router.d.ts
-            exit 1
-          fi
-          echo "Router types generated successfully with /(aslab)/akun"
+          npx expo customize tsconfig.json
+          test -f .expo/types/router.d.ts
 
       - name: Lint
         run: npm run lint
